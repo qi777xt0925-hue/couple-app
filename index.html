@@ -462,6 +462,7 @@ async function findStop(slot, center, first, exclude, c, night) {
       if (slot === '카페') d = d.filter(x => !/테마카페/.test(x.category_name));
       if (slot === '맛집' && c.foods.length) d = d.filter(x => c.foods.some(f => (FOODCAT[f] || new RegExp(f)).test(x.category_name)));   // 고른 음식 종류만
       if (slot === '맛집' && (c.ate || []).length) { const alt = d.filter(x => !c.ate.includes(x.category_name.split(' > ').pop())); if (alt.length) d = alt; }
+      if (!first && c.home) d = d.filter(x => meters({ lat: c.home[0], lon: c.home[1] }, { lat: +x.y, lon: +x.x }) <= (car ? 4000 : 1500));   // 첫 장소에서 너무 멀어지지 않게 (동네를 벗어나지 않는다)
       if (cap[slot]) { const ok = d.filter(x => estCost(slot, x.category_name) <= cap[slot]); if (ok.length) d = ok; }
       if (!d.length) continue;
       const un = d.filter(x => !been.has(x.place_name));
@@ -489,8 +490,9 @@ async function buildCourse(random) {
     const s = await findStop(slot, center, !stops.length, names, c, night);
     if (my !== buildId) return;
     if (s && slot === '맛집') c.ate = (c.ate || []).concat(s.why.split(' · ')[0]);
-    if (s) { s.at = at; stops.push(s); names.add(s.name); center = [s.lat, s.lon]; }
+    if (s) { s.at = at; stops.push(s); names.add(s.name); center = [s.lat, s.lon]; if (!c.home) c.home = center; }
   }
+  if (stops.length < slots.length) retime(stops);       // 못 찾은 칸이 있으면 시각을 당긴다
   // 예산을 넘으면: 돈 드는 놀거리·한잔을 무료 산책으로 바꾸고, 그래도 넘으면 비싼 곳부터 뺀다 (밥은 남긴다)
   if (c.budget && c.budget < 20) {
     for (let guard = 0; guard < 6 && totalCost(stops) > c.budget; guard++) {
