@@ -504,6 +504,7 @@ async function buildCourse(random) {
       else if (stops.length > 1) { stops.splice(i, 1); c.notes.push(`예산에 맞추려고 ${old.cat}(${old.name})는 뺐어`); }
       else break;
     }
+    retime(stops);
   }
   await extras(stops);
   let flower = null;
@@ -518,9 +519,25 @@ async function buildCourse(random) {
   addLog(`${md(S.date)} 코스를 짰어`);
   say = ''; render();
 }
+// 곳을 빼거나 바꾼 뒤 시각을 다시 당긴다. 첫 곳은 만나는 시각, 저녁밥(17시 이후 맛집)은 17:30 밑으로 안 당기고,
+// 그 사이에 낀 곳들은 고르게 나눠 머문다.
+function retime(stops) {
+  if (!stops.length) return;
+  const half = v => Math.round(v * 2) / 2, dinner = x => x.slot === '맛집' && x.at >= 17;
+  stops[0].at = dinner(stops[0]) && S.start < 17 ? 17.5 : S.start;
+  let a = 0;
+  for (let i = 1; i < stops.length; i++) {
+    const seq = stops[i - 1].at + (DUR[stops[i - 1].slot] || 1);
+    if (!dinner(stops[i])) { stops[i].at = seq; continue; }
+    const target = Math.max(17.5, stops[a].at + (i - a) * 1);
+    if (seq < target) for (let k = a + 1; k <= i; k++) stops[k].at = half(stops[a].at + (target - stops[a].at) * (k - a) / (i - a));
+    else stops[i].at = seq;
+    a = i;
+  }
+}
 function removeStop(i) {                               // 마음에 안 드는 곳만 코스에서 뺀다
   if (!R || busy || R.stops.length < 2) return;
-  R.stops.splice(i, 1); R.me = R.you = false;
+  R.stops.splice(i, 1); retime(R.stops); R.me = R.you = false;
   addLog(`${md(S.date)} 코스에서 한 곳을 뺐어`);
   render();
 }
