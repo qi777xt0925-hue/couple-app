@@ -109,6 +109,12 @@
   .plan .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
   .plan ol { margin: 0; padding-left: 20px; font-weight: 700; line-height: 1.7; }
   .plan a { color: inherit; text-decoration: none; }
+  .names { display: inline-block; margin-top: 6px; font-size: 14px; font-weight: 700; color: var(--sub); cursor: pointer; }
+  .names small { font-weight: 500; }
+  .toast { position: fixed; left: 50%; top: 14px; transform: translate(-50%, -80px); max-width: 380px; width: calc(100% - 32px); background: var(--ink); color: #fff; border-radius: 16px; padding: 12px 16px; font-size: 14px; font-weight: 600; z-index: 20; transition: transform .3s; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+  .toast.on { transform: translate(-50%, 0); }
+  .news { font-size: 13.5px; line-height: 1.9; }
+  .news b { font-weight: 700; } .news span { color: var(--sub); font-size: 12px; margin-left: 6px; }
   .tab { display: none; } .tab.on { display: block; animation: fade .2s ease; }
   @keyframes fade { from { opacity: 0; } }
   .pagetitle { font-size: 22px; font-weight: 800; padding-top: 4px; }
@@ -140,6 +146,7 @@
       <div class="name" id="nameBtn">우리 <span id="petName"></span><small>✎</small></div>
       <span class="streak" id="streak"></span>
     </div>
+    <div class="names" id="names"></div>
     <div class="hero">
       <div class="bubble" id="bubble"></div>
       <div class="stagebox" id="stagebox">
@@ -157,6 +164,8 @@
     </div>
     <h2>다음 데이트</h2>
     <div id="nextDate"></div>
+    <h2>소식</h2>
+    <div id="news"></div>
     <h2>둘이 연결</h2>
     <div id="link"></div>
     <div class="note">
@@ -177,7 +186,7 @@
       <div class="field"><label>지역</label><span class="chips"><select id="sido"></select><select id="sgg"></select></span></div>
       <div class="field"><label>동네·역</label><span style="flex:1"><input id="spot" placeholder="예: 성수동, 홍대입구역 (비워도 돼요)"><div class="small" id="where" style="margin-top:5px"></div></span></div>
       <div class="field"><label>만나는 시각</label><span class="chips"><select id="start"></select></span></div>
-    <div class="field"><label>몇 시간</label><span style="flex:1"><span class="chips" id="hours"></span><div class="small" id="spanText" style="margin-top:6px"></div></span></div>
+    <div class="field"><label>몇 시간</label><span style="flex:1"><select id="hours"></select><div class="small" id="spanText" style="margin-top:6px"></div></span></div>
       <div class="field"><label>이동</label><span class="chips" id="modes"></span></div>
       <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
       <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
@@ -206,6 +215,7 @@
   </section>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
+<div class="toast" id="toast"></div>
 
 <script>
 // 시·도 → 시·군·구. 좌표는 카카오에서 찾아오므로 이름만 둔다.
@@ -228,7 +238,7 @@ const REGIONS = {
   '경남': '거제시 거창군 고성군 김해시 남해군 밀양시 사천시 산청군 양산시 의령군 진주시 창녕군 창원시 통영시 하동군 함안군 함양군 합천군',
   '제주': '제주시 서귀포시',
 };
-const HOURS = [2, 3, 4, 6, 8];                       // 만나는 시간(몇 시간)
+const HOURS = [2, 3, 4, 5, 6, 7, 8, 9, 10];                       // 만나는 시간(몇 시간)
 const hm = h => `${Math.floor(h)}:${h % 1 ? '30' : '00'}`;
 const span = () => `${hm(S.start)}~${hm(S.start + S.hours)}`;
 const timeLabel = t => t === 'day' ? '낮' : t === 'night' ? '저녁' : t;   // 예전 기록은 낮/저녁으로 저장돼 있다
@@ -245,9 +255,10 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [], couple: '' });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
+if (!S.log) S.log = [];
 if (!S.start) { S.start = S.time === 'night' ? 18 : 12; S.hours = 4; }
 if (S.date < today()) S.date = today();
 let R = null;            // 지금 보여주는 코스 { stops, me, you, random, notes }
@@ -256,7 +267,10 @@ let busy = false, buildId = 0;
 let cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 };
 let shownLv = -1;
 let tab = 'home';
-function go(t) { tab = t; render(); window.scrollTo(0, 0); }
+const mn = () => S.myName || '나', yn = () => S.yourName || '상대';
+function addLog(text) { S.log = S.log.concat({ t: Date.now(), by: uid || 'me', text }).slice(-20); }
+const unseen = () => S.log.some(e => e.by !== (uid || 'me') && e.t > S.seenT);
+function go(t) { tab = t; if (t === 'home') setTimeout(() => { S.seenT = Date.now(); render(); }, 2500); render(); window.scrollTo(0, 0); }
 function planFor(d) { cal = { y: +d.slice(0, 4), m: +d.slice(5, 7) - 1 }; if (d !== S.date) setCond('date', d); go('course'); }
 const W = {};            // 날씨 캐시: '지역|날짜'
 const $ = id => document.getElementById(id);
@@ -465,6 +479,7 @@ async function buildCourse(random) {
   busy = false;
   if (!stops.length) { say = '그 조건으로는 코스가 안 나와… 지역이나 조건을 바꿔볼래?'; return render(); }
   R = { stops, me: false, you: false, random, notes: c.notes.concat(dropped), cond: c, flower };
+  addLog(`${md(S.date)} 코스를 짰어`);
   say = ''; render();
 }
 async function swapStop(i) {
@@ -481,6 +496,7 @@ async function swapStop(i) {
 function pick(who) {
   if (!R || (who === 'you' && linked())) return;
   R[who] = true;
+  if (who === 'me') addLog(R.you ? `${md(S.date)} 데이트를 잡았어 🎉` : `${md(S.date)} 코스가 좋대`);
   if (R.me && R.you) {                                                     // 둘 다 골라야 달력에 들어간다
     S.plans.push({ id: Date.now(), date: S.date, time: span(), area: S.area, mode: S.mode, done: false,
                    stops: R.stops.map(s => ({ name: s.name, url: s.url, cat: s.cat, at: s.at == null ? null : s.at, park: s.park ? s.park.name : '' })) });
@@ -496,6 +512,7 @@ function feed(who) {
   if (who === 'you' && linked()) return;
   if (S[who] === t) return;
   S[who] = t; hearts(2); squish();
+  if (who === 'me') addLog(`${S.name} 쓰다듬어 줬어`);
   if (S.me === t && S.you === t && S.lastBoth !== t) {
     const y = new Date(); y.setDate(y.getDate() - 1);
     S.streak = S.lastBoth === fmt(y) ? S.streak + 1 : 1;
@@ -507,7 +524,7 @@ function feed(who) {
 function setCond(k, v) { S[k] = v; R = null; busy = false; buildId++; say = ''; render(); loadWeather(); }
 function toggleFood(f) { setCond('foods', S.foods.includes(f) ? S.foods.filter(x => x !== f) : S.foods.concat(f)); }
 function toggleCat(c) { setCond('cats', S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.concat(c)); }
-function planDone(id) { const p = S.plans.find(x => x.id === id); if (p && !p.done) { p.done = true; S.exp += 30; say = '다녀왔구나! 나 좀 큰 것 같아.'; R = null; go('home'); hearts(6); } }
+function planDone(id) { const p = S.plans.find(x => x.id === id); if (p && !p.done) { p.done = true; S.exp += 30; addLog(`${md(p.date)} 데이트 다녀왔어`); say = '다녀왔구나! 나 좀 큰 것 같아.'; R = null; go('home'); hearts(6); } }
 function planDel(id) { S.plans = S.plans.filter(x => x.id !== id); render(); }
 function moveMonth(n) { const d = new Date(cal.y, cal.m + n, 1); cal = { y: d.getFullYear(), m: d.getMonth() }; render(); }
 function pickDay(d) { if (d >= today()) setCond('date', d); }
@@ -546,7 +563,7 @@ function petSvg(lv) {
 }
 function drawPet(lv) {
   // img/0~3.png 이 있으면 그 그림, 없으면 임시 그림. 단계가 낮을수록 작게.
-  const size = [60, 56, 76, 96][lv], pet = $('pet');
+  const size = [62, 74, 84, 96][lv], pet = $('pet');
   pet.innerHTML = `<img src="img/${lv}.png" alt="" style="width:${size}%;height:${size}%">`;
   pet.firstChild.onerror = () => { pet.innerHTML = `<svg viewBox="0 0 200 200" style="width:${size}%;height:${size}%">${petSvg(lv)}</svg>`; };
 }
@@ -572,12 +589,19 @@ function legText(a, b) {
   const far = m > 1000 && st(a) && st(b) && st(a) !== st(b) ? `<br>🚇 멀면 지하철로: ${a.sub.name} → ${b.sub.name}` : '';
   return `🚶 <b>${a.name}</b>에서 걸어서 약 ${walkMin(m)}분 (${dist})${far}`;
 }
+function dayTalk() {
+  const t = today(), up = S.plans.filter(p => !p.done && p.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!up) return '';
+  const dd = Math.round((new Date(up.date + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5);
+  return dd === 0 ? '오늘 데이트 날이야!<br>잘 다녀와.' : dd === 1 ? '내일 데이트야.<br>설레지?' : '';
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; };
 const sayBox = html => `<div class="petsay"><img src="img/${level()}.png" alt="" onerror="this.outerHTML='<div class=face>🍡</div>'"><div>${html}</div></div>`;
 function render() {
   const lv = level(), cur = STAGES[lv], nxt = STAGES[lv + 1], t = today();
   for (const k of ['home', 'course', 'cal']) $('tab-' + k).className = 'tab' + (tab === k ? ' on' : '');
   $('tabbar').innerHTML = [['home', '🏠', '홈'], ['course', '🗺️', '코스'], ['cal', '📅', '달력']]
-    .map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span>${i}</span>${n}${k === 'course' && R && tab !== 'course' ? '<i class="dot"></i>' : ''}</button>`).join('');
+    .map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span>${i}</span>${n}${(k === 'course' && R && tab !== 'course') || (k === 'home' && tab !== 'home' && unseen()) ? '<i class="dot"></i>' : ''}</button>`).join('');
   $('petName').textContent = S.name;
   $('streak').textContent = `🔥 ${S.streak}일 연속`;
   if (lv !== shownLv) {
@@ -589,9 +613,10 @@ function render() {
   $('next').textContent = nxt ? `${nxt.label}까지 ${nxt.exp - S.exp}` : '다 자랐어요';
   $('barFill').style.width = (nxt ? (S.exp - cur.exp) / (nxt.exp - cur.exp) * 100 : 100) + '%';
   $('feedMe').className = 'btn small' + (S.me === t ? ' done' : '');
-  $('feedMe').textContent = S.me === t ? '나 ✓ 쓰다듬었어' : '🤍 내가 쓰다듬기';
+  $('feedMe').textContent = S.me === t ? `${mn()} ✓ 쓰다듬었어` : S.myName ? `🤍 ${mn()} 쓰다듬기` : '🤍 내가 쓰다듬기';
   $('feedYou').className = 'btn small ' + (S.you === t ? 'done' : 'sub');
-  $('feedYou').textContent = S.you === t ? '상대 ✓ 쓰다듬었어' : linked() ? '상대는 아직이야' : '🤍 상대가 쓰다듬기';
+  $('feedYou').textContent = S.you === t ? `${yn()} ✓ 쓰다듬었어` : linked() ? `${yn()} · 아직이야` : S.yourName ? `🤍 ${yn()} 쓰다듬기` : '🤍 상대가 쓰다듬기';
+  $('names').innerHTML = S.myName || S.yourName ? `${mn()} <span style="color:var(--peach-deep)">♥</span> ${yn()} <small>✎</small>` : '우리 이름 적기 <small>✎</small>';
 
   // 달력
   $('calTitle').textContent = `${cal.y}년 ${cal.m + 1}월`;
@@ -619,7 +644,7 @@ function render() {
   if (document.activeElement !== $('spot')) $('spot').value = S.spot;
   $('where').textContent = locMsg || `📍 ${S.area} 근처 기준`;
   $('start').innerHTML = Array.from({ length: 13 }, (_, i) => i + 10).map(h => `<option value="${h}" ${h === S.start ? 'selected' : ''}>${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시</option>`).join('');
-  $('hours').innerHTML = HOURS.map(h => `<button class="chip ${S.hours === h ? 'on' : ''}" onclick="setCond('hours',${h})">${h}시간</button>`).join('');
+  $('hours').innerHTML = HOURS.map(h => `<option value="${h}" ${h === S.hours ? 'selected' : ''}>${h}시간</option>`).join('');
   $('spanText').textContent = `${hm(S.start)}에 만나서 ${hm(S.start + S.hours)}쯤 헤어져요`;
   $('modes').innerHTML = Object.keys(MODES).map(k => `<button class="chip ${S.mode === k ? 'on' : ''}" onclick="setCond('mode','${k}')">${MODES[k]}</button>`).join('');
   $('foods').innerHTML = FOODS.map(f => `<button class="chip ${S.foods.includes(f) ? 'on' : ''}" onclick="toggleFood('${f}')">${f}</button>`).join('');
@@ -650,14 +675,14 @@ function render() {
           </div></div>`).join('')}
         ${R.flower ? `<div class="park" style="margin-top:14px;background:#fff0f3;color:#b0506a">💐 기념일이니까 꽃 어때? <b>${R.flower.name}</b> · 첫 장소에서 ${R.flower.dist}m · <a style="color:#b0506a" href="${R.flower.url}" target="_blank" rel="noopener">지도</a></div>` : ''}
         <div class="row">
-          <button class="btn ${R.me ? 'done' : ''}" onclick="pick('me')">${R.me ? '나 ✓ 좋아' : '나는 이 코스 좋아'}</button>
-          <button class="btn ${R.you ? 'done' : 'sub'}" onclick="pick('you')">${R.you ? '상대 ✓ 좋대' : linked() ? '상대 답 기다리는 중' : '상대도 좋대'}</button>
+          <button class="btn ${R.me ? 'done' : ''}" onclick="pick('me')">${R.me ? `${mn()} ✓ 좋아` : '나는 이 코스 좋아'}</button>
+          <button class="btn ${R.you ? 'done' : 'sub'}" onclick="pick('you')">${R.you ? `${yn()} ✓ 좋대` : linked() ? `${yn()} 답 기다리는 중` : `${yn()}도 좋대`}</button>
         </div>
         <div class="row" style="margin-top:8px"><button class="btn small sub" onclick="reject()">🙅 이 코스는 별로야 · 다른 코스 보기</button></div>
         <div class="small" style="margin-top:10px;text-align:center">둘 다 좋다고 하면 ${md(S.date)} 달력에 들어가요. 한 명이라도 별로면 새로 짜요.</div>
       </div>`;
   } else {
-    $('bubble').innerHTML = say || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : '언제 만날 거야?<br>코스 탭에서 날짜를 골라줘!');
+    $('bubble').innerHTML = say || dayTalk() || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : '언제 만날 거야?<br>코스 탭에서 날짜를 골라줘!');
     $('petSay').innerHTML = say && (busy || /코스|지도/.test(say)) ? sayBox(say) : '';
     $('courseCard').innerHTML = '';
   }
@@ -674,6 +699,16 @@ function render() {
       <div class="small" style="margin-bottom:10px">아직 잡힌 데이트가 없어요</div>
       <div class="row"><button class="btn" onclick="go('course')">데이트 코스 짜러 가기</button></div>
     </div>`;
+
+  // 홈: 소식
+  const me = uid || 'me', canNotify = 'Notification' in window;
+  $('news').innerHTML = `<div class="plan" style="margin-top:0">
+    ${S.log.length ? `<div class="news">${S.log.slice(-5).reverse().map(e => `<div><b>${e.by === me ? mn() : yn()}</b> · ${e.text}<span>${ago(e.t)}</span></div>`).join('')}</div>` : '<div class="small">쓰다듬거나 코스를 고르면 여기에 소식이 쌓여요.</div>'}
+    ${!canNotify ? '<div class="small" style="margin-top:8px">아이폰은 홈 화면에 추가한 앱에서 알림을 켤 수 있어요.</div>'
+      : Notification.permission === 'granted' ? '<div class="small" style="margin-top:8px">🔔 알림 켜짐 — 앱이 열려 있거나 뒤에 떠 있을 때 상대 소식을 알려줘요.</div>'
+      : Notification.permission === 'denied' ? '<div class="small" style="margin-top:8px">알림이 막혀 있어요. 브라우저 설정에서 풀 수 있어요.</div>'
+      : '<div class="row" style="margin-top:10px"><button class="btn small sub" onclick="askNotify()">🔔 상대 소식 알림 켜기</button></div>'}
+  </div>`;
 
   // 홈: 둘이 연결
   $('link').innerHTML = !S.couple ? `
@@ -706,6 +741,7 @@ $('sgg').onchange = e => { S.sgg = e.target.value; S.spot = ''; locate(); };
 $('spot').onchange = e => { S.spot = e.target.value.trim().slice(0, 20); locate(); };
 $('spot').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('start').onchange = e => setCond('start', +e.target.value);
+$('hours').onchange = e => setCond('hours', +e.target.value);
 $('special').onclick = () => setCond('special', !S.special);
 $('shoes').onclick = () => setCond('shoes', !S.shoes);
 $('rec').onclick = () => { if (!busy) buildCourse(false); };
@@ -714,9 +750,27 @@ $('feedMe').onclick = () => feed('me');
 $('feedYou').onclick = () => feed('you');
 $('prevM').onclick = () => moveMonth(-1);
 $('nextM').onclick = () => moveMonth(1);
+$('names').onclick = () => {
+  const a = prompt('내 이름(애칭)', S.myName); if (a === null) return;
+  S.myName = a.trim().slice(0, 8);
+  if (!linked()) { const b = prompt('상대 이름(애칭)', S.yourName); if (b !== null) S.yourName = b.trim().slice(0, 8); }
+  render();
+};
 $('pet').onclick = () => { squish(); hearts(1); };
 $('nameBtn').onclick = () => { const n = prompt('이름을 지어 주세요', S.name); if (n && n.trim()) { S.name = n.trim().slice(0, 8); render(); } };
 $('reset').onclick = e => { e.preventDefault(); if (confirm('처음부터 다시 할까요?' + (S.couple ? ' 연결도 끊어져요.' : ''))) { stopSync(); S = fresh(); R = null; say = ''; cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 }; render(); loadWeather(); } };
+// ── 알림 ──
+// 앱이 열려 있거나 뒤에 떠 있을 때만 알린다. 앱을 완전히 닫았을 때의 알림은 서버에서 보내야 해서 아직 없다.
+let swReg = null, toastT = 0;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => swReg = r).catch(() => {});
+function toast(text) { const el = $('toast'); el.textContent = '💌 ' + text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 4000); }
+function notify(body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
+  const opt = { body, icon: 'img/3.png', badge: 'img/3.png', tag: 'couple' };
+  if (swReg) swReg.showNotification(S.name, opt).catch(() => {}); else try { new Notification(S.name, opt); } catch (e) {}
+}
+async function askNotify() { try { await Notification.requestPermission(); } catch (e) {} render(); }
+
 // ── 둘이 연결 (Firebase) ──
 // 커플 한 쌍 = couples/{초대 코드} 문서 하나. 펫·달력·지금 보고 있는 코스를 같이 쓴다. 지역·조건은 각자 폰에만 둔다.
 const FB = { apiKey: 'AIzaSyBlbU0f9y368dOZpEEcB8kn2mYhgFCjlWY', authDomain: 'couple-app-6f39e.firebaseapp.com', projectId: 'couple-app-6f39e', storageBucket: 'couple-app-6f39e.firebasestorage.app', messagingSenderId: '365403060897', appId: '1:365403060897:web:a01256cace618b14ac8ee0' };
@@ -737,7 +791,7 @@ async function fbReady() {
 function sharedOf() {
   const p = partner();
   return JSON.parse(JSON.stringify({
-    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, plans: S.plans,
+    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, plans: S.plans,
     proposal: R ? { date: S.date, start: S.start, hours: S.hours, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
   }));
 }
@@ -756,6 +810,10 @@ function applyRemote(sh) {
   const p = partner(), before = S.plans.length, lvBefore = level();
   S.name = sh.name; S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
+  if ((sh.names || {})[p]) S.yourName = sh.names[p];
+  const fresh2 = (sh.log || []).filter(e => e.by !== uid && !S.log.some(o => o.t === e.t && o.by === e.by));
+  S.log = sh.log || [];
+  if (fresh2.length) { const e = fresh2[fresh2.length - 1]; toast(`${yn()} · ${e.text}`); notify(`${yn()} · ${e.text}`); if (tab === 'home' && !document.hidden) S.seenT = Date.now(); }
   const q = sh.proposal;
   if (q) {
     S.date = q.date; S.start = q.start || S.start; S.hours = q.hours || S.hours; S.area = q.area; S.mode = q.mode; busy = false; buildId++;
