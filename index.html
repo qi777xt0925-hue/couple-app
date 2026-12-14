@@ -72,6 +72,15 @@
   h2 small { font-size: 12px; font-weight: 500; color: var(--sub); margin-left: 6px; }
   .card { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
   .field { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+  .morebtn { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 0 4px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--peach-deep); cursor: pointer; }
+  .morebtn small { display: block; font-weight: 500; color: var(--sub); margin-top: 3px; }
+  #more .field:first-child { border-top: 1px solid var(--line); margin-top: 8px; }
+  .guide .step { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+  .guide .step + .step { border-top: 1px solid var(--line); }
+  .guide .num { width: 24px; height: 24px; border-radius: 50%; background: var(--peach); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex: none; }
+  .guide .done .num { background: #cfe8d4; color: #2f7a45; }
+  .guide .done b { color: var(--sub); text-decoration: line-through; font-weight: 600; }
+  .guide .step > div { flex: 1; font-size: 14px; }
   .field + .field { border-top: 1px solid var(--line); }
   .field > label { width: 62px; font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
@@ -162,6 +171,7 @@
         <button id="feedYou" class="btn small sub"></button>
       </div>
     </div>
+    <div id="guide"></div>
     <h2>다음 데이트</h2>
     <div id="nextDate"></div>
     <h2>소식</h2>
@@ -188,12 +198,15 @@
       <div class="field"><label>만나는 시각</label><span class="chips"><select id="start"></select></span></div>
     <div class="field"><label>몇 시간</label><span style="flex:1"><select id="hours"></select><div class="small" id="spanText" style="margin-top:6px"></div></span></div>
       <div class="field"><label>이동</label><span class="chips" id="modes"></span></div>
+      <button class="morebtn" id="moreBtn"></button>
+      <div id="more" hidden>
       <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
       <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
       <div class="field"><label>특별한 날</label><span class="chips"><button class="chip" id="special">기념일이야</button></span></div>
       <div class="field"><label>꼭 갈 곳</label><span style="flex:1"><div id="mustBox"></div></span></div>
       <div class="field"><label>예산</label><span style="flex:1"><select id="budget"></select><div class="small" style="margin-top:6px">둘이 합쳐서 쓰는 돈이에요</div></span></div>
       <div class="field"><label>신발</label><span class="chips"><button class="chip" id="shoes">구두 신었어</button></span></div>
+      </div>
       <div class="row" style="margin-top:12px">
         <button id="rec" class="btn">코스 짜줘</button>
         <button id="rand" class="btn sub">🎲 랜덤 코스</button>
@@ -257,7 +270,7 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, must: null, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, must: null, guideOff: false, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
 if (!S.log) S.log = [];
@@ -595,7 +608,7 @@ function feed(who) {
   render();
 }
 // ── 꼭 갈 곳: 내가 고른 한 곳을 코스에 넣고 나머지를 그 근처에서 짠다 ──
-let mustQ = '', mustList = null;
+let mustQ = '', mustList = null, moreOpen = false;
 function slotOf(path) {
   if (/디저트|제과|베이커리|간식|커피/.test(path)) return '카페';     // 카카오는 디저트카페를 '테마카페' 밑에 둔다
   return /테마카페|보드|만화|방탈출|오락|노래|볼링|당구|공방|스포츠|영화/.test(path) ? '놀거리' : /술집|호프|주점|와인|칵테일|바$/.test(path) ? '한잔'
@@ -752,7 +765,10 @@ function render() {
   $('sido').innerHTML = Object.keys(REGIONS).map(a => `<option ${a === S.sido ? 'selected' : ''}>${a}</option>`).join('');
   $('sgg').innerHTML = REGIONS[S.sido].split(' ').map(a => `<option ${a === S.sgg ? 'selected' : ''}>${a}</option>`).join('');
   if (document.activeElement !== $('spot')) $('spot').value = S.spot;
-$('mustBox').innerHTML = S.must
+const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' : '', S.must ? '📌 ' + S.must.name : '', S.budget ? S.budget + '만원' + (S.budget === 20 ? ' 이상' : ' 안쪽') : '', S.shoes ? '구두' : ''].filter(Boolean);
+  $('more').hidden = !moreOpen;
+  $('moreBtn').innerHTML = moreOpen ? '조건 접기 ▴' : `조건 더 고르기 ▾<small>${picked.length ? '고른 것: ' + picked.join(' · ') : '음식 · 하고 싶은 것 · 기념일 · 꼭 갈 곳 · 예산 (안 골라도 돼요)'}</small>`;
+  $('mustBox').innerHTML = S.must
     ? `<div class="plan" style="margin:0;padding:10px 12px"><b>📌 ${S.must.name}</b> <button class="mini sub" style="float:right" onclick="setMust(null)">지우기</button><div class="small">${S.must.why}<br>이 곳을 넣고 나머지를 근처에서 짜 줄게요.</div></div>`
     : `<div style="display:flex;gap:6px"><input id="mustQ" placeholder="가게·장소 이름 (비워도 돼요)" value="${mustQ.replace(/"/g, '&quot;')}" oninput="mustQ=this.value" onkeydown="if(event.key==='Enter')findMust()"><button class="mini sub" style="flex:none" onclick="findMust()">찾기</button></div>
        ${mustList === null ? '' : mustList.length ? mustList.map((x, i) => `<div class="plan" style="margin:6px 0 0;padding:9px 12px;cursor:pointer" onclick="setMust(${i})"><b>${x.place_name}</b><div class="small">${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}</div></div>`).join('') : '<div class="small" style="margin-top:6px">못 찾았어요. 이름을 다르게 적어 볼래요?</div>'}`;
@@ -816,6 +832,16 @@ $('mustBox').innerHTML = S.must
       <div class="row"><button class="btn" onclick="go('course')">데이트 코스 짜러 가기</button></div>
     </div>`;
 
+  // 홈: 처음 온 사람 안내 (세 가지를 다 하거나 닫으면 사라진다)
+  const steps = [
+    [!!S.myName, '우리 이름 적기', '적기', "$('names').onclick()"],
+    [linked() && members.length > 1, S.couple && members.length < 2 ? '상대가 들어오길 기다리는 중' : '상대 초대하기', S.couple ? '링크 다시 보내기' : '초대하기', 'inviteNow()'],
+    [S.plans.length > 0, '첫 데이트 코스 짜기', '코스 짜기', "go('course')"],
+  ];
+  $('guide').innerHTML = S.guideOff || steps.every(x => x[0]) ? '' : `<h2>시작하기 <span style="font-weight:500;font-size:13px;color:var(--sub)">${steps.filter(x => x[0]).length}/3</span></h2>
+    <div class="card guide">${steps.map((x, i) => `<div class="step ${x[0] ? 'done' : ''}"><span class="num">${x[0] ? '✓' : i + 1}</span><div><b>${x[1]}</b></div>${x[0] ? '' : `<button class="mini" onclick="${x[3]}">${x[2]}</button>`}</div>`).join('')}
+      <div class="small" style="margin-top:8px">이 세 가지만 하면 준비 끝이에요. <a href="#" onclick="S.guideOff=true;render();return false">안내 닫기</a></div></div>`;
+
   // 홈: 소식
   const me = uid || 'me', canNotify = 'Notification' in window;
   $('news').innerHTML = `<div class="plan" style="margin-top:0">
@@ -859,6 +885,7 @@ $('spot').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('start').onchange = e => setCond('start', +e.target.value);
 $('hours').onchange = e => setCond('hours', +e.target.value);
 $('special').onclick = () => setCond('special', !S.special);
+$('moreBtn').onclick = () => { moreOpen = !moreOpen; render(); };
 $('budget').onchange = e => setCond('budget', +e.target.value);
 $('shoes').onclick = () => setCond('shoes', !S.shoes);
 $('rec').onclick = () => { if (!busy) buildCourse(false); };
@@ -954,6 +981,7 @@ function startSync() {
   }, e => { console.warn(e); linkMsg = '연결이 끊겼어요. 다시 시도해 주세요.'; synced = false; render(); });
 }
 function stopSync(keep) { if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
+async function inviteNow() { if (!S.couple) await createCouple(); if (S.couple) shareCode(); }
 async function createCouple() {
   linkMsg = '만드는 중…'; render();
   if (!(await fbReady())) { linkMsg = '서버에 연결하지 못했어요.'; return render(); }
