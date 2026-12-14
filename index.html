@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>커플앱 시제품</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=522d3393120466a7901b5d9a03939ce8&libraries=services&autoload=false"></script>
+<style>
+  :root {
+    --bg: #fff7f1; --card: #ffffff; --ink: #4a3730; --sub: #a08a80; --line: #f3e3d9;
+    --peach: #f59f80; --peach-deep: #e9825f; --peach-soft: #ffe6d9; --peach-pale: #fff1e9;
+    --sky: #eaf2ff; --sky-ink: #44608f;
+    --shadow: 0 8px 24px rgba(214, 140, 105, .16);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: Pretendard, "Malgun Gothic", sans-serif; background: var(--bg); color: var(--ink); letter-spacing: -.01em; }
+  .app { max-width: 430px; margin: 0 auto; min-height: 100vh; padding: 18px 18px 48px; }
+  a { color: var(--peach-deep); }
+
+  /* 머리 */
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .name { font-size: 20px; font-weight: 800; cursor: pointer; }
+  .name small { font-size: 13px; color: var(--sub); font-weight: 500; margin-left: 2px; }
+  .streak { background: var(--card); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 700; box-shadow: var(--shadow); }
+
+  /* 캐릭터 */
+  .hero { position: relative; margin-top: 14px; padding: 16px 0 6px; text-align: center; }
+  .bubble { position: relative; display: inline-block; max-width: 86%; background: var(--card); border-radius: 20px; padding: 12px 16px; font-size: 15px; line-height: 1.5; box-shadow: var(--shadow); text-align: left; }
+  .bubble:after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--card); border-bottom: 0; }
+  .bubble b { color: var(--peach-deep); }
+  .stagebox { position: relative; width: 230px; height: 230px; margin: 12px auto 0; }
+  .glow { position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #ffe9dc 0%, #fff1e8 55%, rgba(255,247,241,0) 72%); }
+  .pet { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; cursor: pointer; animation: bob 2.6s ease-in-out infinite; }
+  .pet img, .pet svg { object-fit: contain; filter: drop-shadow(0 6px 10px rgba(190, 120, 90, .18)); }
+  .pet.squish { animation: squish .45s ease; }
+  .pet.pop { animation: pop .9s ease; }
+  @keyframes bob { 50% { transform: translateY(-7px); } }
+  @keyframes squish { 30% { transform: scale(1.12, .86) translateY(8px); } 60% { transform: scale(.94, 1.08) translateY(-6px); } }
+  @keyframes pop { 0% { transform: scale(.6); } 45% { transform: scale(1.18); } 70% { transform: scale(.96); } }
+  .heart { position: absolute; left: 50%; top: 40%; font-size: 22px; pointer-events: none; animation: rise 1s ease-out forwards; }
+  @keyframes rise { to { transform: translate(var(--dx), -90px) scale(1.4); opacity: 0; } }
+
+  /* 성장 */
+  .grow { background: var(--card); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow); margin-top: 6px; }
+  .growtop { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; }
+  .growtop span:last-child { font-size: 12px; font-weight: 500; color: var(--sub); }
+  .bar { height: 10px; background: var(--peach-soft); border-radius: 999px; overflow: hidden; margin: 9px 0 12px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffc0a6, var(--peach)); border-radius: 999px; transition: width .5s; }
+  .row { display: flex; gap: 8px; }
+
+  /* 버튼 */
+  button { font-family: inherit; border: 0; cursor: pointer; transition: transform .1s, background .15s; }
+  button:active { transform: scale(.96); }
+  .btn { flex: 1; border-radius: 15px; padding: 13px 8px; font-size: 15px; font-weight: 700; background: var(--peach); color: #fff; box-shadow: 0 4px 0 var(--peach-deep); }
+  .btn:active { box-shadow: 0 1px 0 var(--peach-deep); transform: translateY(3px); }
+  .btn.sub { background: var(--card); color: var(--peach-deep); box-shadow: inset 0 0 0 1.5px #ffc9b3; }
+  .btn.done { background: #f1e7e1; color: var(--sub); box-shadow: none; }
+  .btn.small { padding: 10px 8px; font-size: 13px; border-radius: 12px; }
+  .chip { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; background: var(--peach-pale); color: var(--sub); }
+  .chip.on { background: var(--peach); color: #fff; }
+  .mini { padding: 6px 11px; font-size: 12px; font-weight: 700; border-radius: 9px; background: var(--peach); color: #fff; }
+  .mini.sub { background: var(--peach-pale); color: var(--peach-deep); }
+
+  /* 카드 */
+  h2 { font-size: 16px; font-weight: 800; margin: 26px 2px 10px; }
+  .card { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
+  .field { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+  .field + .field { border-top: 1px solid var(--line); }
+  .field > label { width: 56px; font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  select, input[type=date] { border: 0; background: var(--peach-pale); border-radius: 12px; padding: 9px 12px; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .weather { background: var(--sky); color: var(--sky-ink); border-radius: 12px; padding: 10px 12px; font-size: 13px; margin: 10px 0 12px; }
+  .weather.wet { font-weight: 700; }
+
+  /* 추천 카드 */
+  .rec { margin-top: 12px; border: 2px solid var(--peach-soft); animation: up .35s ease; }
+  @keyframes up { from { transform: translateY(10px); opacity: 0; } }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; background: var(--peach-pale); color: var(--peach-deep); border-radius: 7px; padding: 3px 7px; margin-right: 4px; }
+  .recname { font-size: 21px; font-weight: 800; margin: 8px 0 4px; }
+  .small { font-size: 12.5px; color: var(--sub); line-height: 1.5; }
+  .rec .row { margin-top: 14px; }
+
+  /* 달력 */
+  .calhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 800; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: 13px; }
+  .cal div { height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+  .cal .d { cursor: pointer; font-weight: 600; }
+  .cal .d.past { color: #d8c8bf; }
+  .cal .d.today { box-shadow: inset 0 0 0 1.5px #e7d3c8; }
+  .cal .d.sel { box-shadow: inset 0 0 0 2px var(--peach); }
+  .cal .d.has { background: var(--peach); color: #fff; }
+  .plan { background: var(--card); border-radius: 16px; padding: 12px 14px; margin-top: 8px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: var(--shadow); }
+  .plan a { color: inherit; text-decoration: none; }
+  .note { margin-top: 28px; font-size: 12px; color: var(--sub); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="name" id="nameBtn">우리 <span id="petName"></span><small>✎</small></div>
+    <span class="streak" id="streak"></span>
+  </div>
+
+  <div class="hero">
+    <div class="bubble" id="bubble"></div>
+    <div class="stagebox" id="stagebox">
+      <div class="glow"></div>
+      <div class="pet" id="pet"></div>
+    </div>
+  </div>
+
+  <div class="grow">
+    <div class="growtop"><span id="lv"></span><span id="next"></span></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="row">
+      <button id="feedMe" class="btn small"></button>
+      <button id="feedYou" class="btn small sub"></button>
+    </div>
+  </div>
+
+  <h2>어디로 갈까?</h2>
+  <div class="card">
+    <div class="field"><label>지역</label><select id="area"></select></div>
+    <div class="field"><label>날짜</label><input type="date" id="date"></div>
+    <div class="field"><label>시간</label><span class="chips" id="times"></span></div>
+    <div class="field"><label>카테고리</label><span class="chips" id="cats"></span></div>
+    <div class="field"><label>신발</label><span class="chips"><button class="chip" id="shoes">구두 신었어</button></span></div>
+    <div class="weather" id="weather"></div>
+    <div class="row">
+      <button id="rec" class="btn">추천받기</button>
+      <button id="rand" class="btn sub">랜덤 추천</button>
+    </div>
+  </div>
+  <div id="recCard"></div>
+
+  <h2>우리 달력</h2>
+  <div class="card">
+    <div class="calhead">
+      <button class="mini sub" id="prevM">‹</button><span id="calTitle"></span><button class="mini sub" id="nextM">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+  </div>
+  <div id="plans"></div>
+
+  <div class="note">
+    시제품 안내 — 장소는 카카오 지도의 실제 가게, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다. 영업시간은 확인하지 않으니 "지도"에서 봐 주세요.<br>
+    "상대" 버튼은 한 기기에서 둘의 행동을 흉내 냅니다.
+    <a href="#" id="reset">처음부터</a>
+  </div>
+</div>
+
+<script>
+// 카카오 검색이 안 될 때만 쓰는 예시 장소. time: day(낮) / night(저녁) / both
+const P = (area, name, cat, indoor, time, why) => ({ area, name, cat, indoor, time, why });
+const PLACES = [
+  P('성수', '모락 솥밥집', '맛집', true, 'both', '둘이 나눠 먹기 좋은 솥밥'),
+  P('성수', '불빛 화로구이', '맛집', true, 'night', '저녁에 천천히 구워 먹기 좋아'),
+  P('성수', '느린오후 커피', '카페', true, 'day', '창가 자리가 넓어'),
+  P('성수', '옥상 노을 카페', '카페', false, 'night', '해 질 때 옥상 자리가 예뻐'),
+  P('성수', '손끝 도자기 공방', '놀거리', true, 'day', '컵 하나씩 만들어 바꿔 갖기'),
+  P('성수', '보드게임 다락', '놀거리', true, 'both', '진 사람이 다음 밥 사기'),
+  P('성수', '작은 사진 전시관', '전시', true, 'day', '30분이면 다 보는 크기'),
+  P('성수', '서울숲 산책', '산책', false, 'day', '밥 먹고 20분 걷기 딱'),
+  P('성수', '뚝섬 한강 야경 산책', '산책', false, 'night', '다리 불빛 보면서 걷기'),
+  P('연남', '달밤 파스타', '맛집', true, 'night', '평일 저녁엔 웨이팅이 짧아'),
+  P('연남', '햇살 브런치', '맛집', true, 'day', '늦은 아침 느긋하게'),
+  P('연남', '고양이 책방 카페', '카페', true, 'both', '서로 책 한 권 골라주기'),
+  P('연남', '향수 만들기 공방', '놀거리', true, 'day', '서로에게 어울리는 향 골라주기'),
+  P('연남', '심야 만화방', '놀거리', true, 'night', '라면 먹으면서 만화책'),
+  P('연남', '골목 그림 갤러리', '전시', true, 'day', '작고 조용해'),
+  P('연남', '경의선 숲길', '산책', false, 'both', '끝에서 끝까지 걸으면 30분'),
+  P('잠실', '호수 옆 우동', '맛집', true, 'both', '쌀쌀한 날 따뜻한 국물'),
+  P('잠실', '구름 디저트', '카페', true, 'day', '케이크 하나에 포크 두 개'),
+  P('잠실', '실내 아쿠아리움 나들이', '놀거리', true, 'both', '비 와도 상관없어'),
+  P('잠실', '볼링 한 판', '놀거리', true, 'night', '진 사람이 음료 사기'),
+  P('잠실', '미술관 기획전', '전시', true, 'day', '보고 나서 얘기할 거리가 생겨'),
+  P('잠실', '석촌호수 한 바퀴', '산책', false, 'both', '한 바퀴 40분'),
+  P('잠실', '야외 스케이트장', '놀거리', false, 'night', '손 잡을 핑계'),
+];
+const AREAS = {
+  '성수': [37.544, 127.056], '연남': [37.562, 126.925], '잠실': [37.513, 127.100], '홍대': [37.5563, 126.9236],
+  '강남': [37.4979, 127.0276], '을지로': [37.5662, 126.9910], '이태원': [37.5345, 126.9946], '익선동': [37.5740, 126.9895],
+};
+// 실제 가게 검색(카카오)에 쓰는 검색어. 카카오엔 영업시간이 없어서 낮/저녁은 검색어로 가른다.
+const KW = {
+  '맛집':   { day: ['맛집', '브런치'],                 night: ['맛집', '이자카야', '와인바'] },
+  '카페':   { day: ['카페', '디저트카페'],             night: ['카페'] },
+  '놀거리': { day: ['공방', '방탈출', '보드게임카페'], night: ['보드게임카페', '방탈출', '볼링장', '만화카페'] },
+  '전시':   { day: ['전시', '미술관', '갤러리'],       night: [] },
+  '산책':   { day: ['공원', '산책로'],                 night: ['공원', '야경'] },
+};
+const CODE = { '맛집': 'FD6', '카페': 'CE7' };
+const CATS = ['맛집', '카페', '놀거리', '전시', '산책'];
+const TIMES = { day: '☀️ 낮 데이트', night: '🌙 저녁 데이트' };
+const STAGES = [
+  { exp: 0, label: '알' }, { exp: 30, label: '아기' }, { exp: 90, label: '어린이' }, { exp: 180, label: '다 큼' },
+];
+const KEY = 'couple-pet-v2';
+const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => fmt(new Date());
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', area: '성수', date: today(), time: 'day', cats: [], shoes: false, plans: [] });
+let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+if (S.date < today()) S.date = today();
+let R = null;            // 지금 보여주는 추천 { place, me, you }
+let say = '';            // 추천이 없을 때 하는 말
+let cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 };
+let shownLv = -1;        // 화면에 그려진 단계 (자랐는지 알아보려고)
+const W = {};            // 날씨 캐시: '지역|날짜' → { state, code, pop }
+const $ = id => document.getElementById(id);
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const level = () => STAGES.reduce((lv, s, i) => S.exp >= s.exp ? i : lv, 0);
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+
+// ── 날씨 ──
+const wKey = () => S.area + '|' + S.date;
+const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+const isWet = c => (c >= 51 && c <= 67) || isSnow(c) || (c >= 80 && c <= 82) || c >= 95;
+const skyName = c => isSnow(c) ? '눈' : c >= 95 ? '뇌우' : isWet(c) ? '비' : c >= 45 ? '안개' : c >= 1 ? '구름' : '맑음';
+const skyIcon = c => isSnow(c) ? '❄️' : isWet(c) ? '☔' : c >= 1 ? '⛅' : '☀️';
+async function loadWeather() {
+  const k = wKey();
+  if (W[k]) return;
+  W[k] = { state: 'loading' };
+  const [lat, lon] = AREAS[S.area], d = S.date;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,precipitation_probability_max&timezone=Asia%2FSeoul&start_date=${d}&end_date=${d}`);
+    const j = await r.json();
+    W[k] = j.daily && j.daily.weather_code && j.daily.weather_code[0] != null
+      ? { state: 'ok', code: j.daily.weather_code[0], pop: j.daily.precipitation_probability_max[0] }
+      : { state: 'none' };
+  } catch (e) { W[k] = { state: 'fail' }; }
+  render();
+}
+const weatherNow = () => W[wKey()] || { state: 'loading' };
+const wetDay = () => { const w = weatherNow(); return w.state === 'ok' && isWet(w.code); };
+const indoorOnly = () => S.shoes || wetDay();
+
+// ── 추천 ──
+let svc = null;
+const cache = {};
+function kakaoReady() {
+  return new Promise(res => {
+    if (svc) return res(true);
+    if (!window.kakao || !kakao.maps) return res(false);
+    const t = setTimeout(() => res(false), 4000);
+    kakao.maps.load(() => { clearTimeout(t); svc = new kakao.maps.services.Places(); res(true); });
+  });
+}
+function search(q, cat) {
+  if (cache[q]) return Promise.resolve(cache[q]);
+  return new Promise(res => {
+    const [lat, lon] = AREAS[S.area];
+    const opt = { location: new kakao.maps.LatLng(lat, lon), radius: 2000, size: 15 };
+    if (CODE[cat]) opt.category_group_code = CODE[cat];
+    svc.keywordSearch(q, (data, status) => {
+      const ok = status === kakao.maps.services.Status.OK;
+      if (ok) cache[q] = data;
+      res(ok ? data : []);
+    }, opt);
+  });
+}
+async function recommend(random) {
+  if (!(await kakaoReady())) return recommendSample(random);
+  const cats = (random || !S.cats.length ? CATS : S.cats).filter(c => (!indoorOnly() || c !== '산책') && KW[c][S.time].length);
+  if (!cats.length) { R = null; say = '그 조건에 맞는 곳을 아직 몰라… 카테고리를 바꿔볼래?'; return render(); }
+  const prev = R && R.place.name;
+  R = null; say = '음… 찾아볼게!'; render();
+  let data = [], cat;
+  for (let i = 0; i < 3 && !data.length; i++) { cat = rnd(cats); data = await search(`${S.area} ${rnd(KW[cat][S.time])}`, cat); }
+  if (!data.length) return recommendSample(random);
+  const other = data.filter(d => d.place_name !== prev);
+  if (other.length) data = other;
+  const been = new Set(S.plans.map(p => p.name));
+  const unseen = data.filter(d => !been.has(d.place_name));
+  if (unseen.length) data = unseen;
+  const d = rnd(data);
+  R = { place: { area: S.area, name: d.place_name, cat, indoor: cat !== '산책', url: d.place_url,
+                 why: `${d.category_name.split(' > ').pop()} · ${d.road_address_name || d.address_name}` },
+        me: false, you: false, random, live: true };
+  say = ''; render();
+}
+function pool(random) {
+  const cats = random || !S.cats.length ? CATS : S.cats;
+  return PLACES.filter(p => p.area === S.area && cats.includes(p.cat) && (p.time === 'both' || p.time === S.time) && (!indoorOnly() || p.indoor));
+}
+function recommendSample(random) {
+  let list = pool(random);
+  if (!list.length) { R = null; say = '그 조건에 맞는 곳을 아직 몰라… 카테고리를 바꿔볼래?'; return render(); }
+  const other = list.filter(p => !R || p.name !== R.place.name);          // 방금 본 곳은 빼고
+  if (other.length) list = other;
+  const been = new Set(S.plans.map(p => p.name));
+  const unseen = list.filter(p => !been.has(p.name));                      // 안 가본 곳 먼저
+  if (unseen.length) list = unseen;
+  R = { place: rnd(list), me: false, you: false, random };
+  say = ''; render();
+}
+function pick(who) {
+  if (!R) return;
+  R[who] = true;
+  if (R.me && R.you) {                                                     // 둘 다 골라야 달력에 들어간다
+    const p = R.place;
+    S.plans.push({ id: Date.now(), date: S.date, time: S.time, area: p.area, name: p.name, cat: p.cat, url: p.url || '', done: false });
+    S.exp += 10;
+    cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 };
+    say = `${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일 <b>${p.name}</b>,<br>달력에 적어놨어!`;
+    R = null; hearts(5);
+  }
+  render();
+}
+function feed(who) {
+  const t = today();
+  if (S[who] === t) return;
+  S[who] = t; hearts(2); squish();
+  if (S.me === t && S.you === t && S.lastBoth !== t) {
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    S.streak = S.lastBoth === fmt(y) ? S.streak + 1 : 1;
+    S.lastBoth = t; S.exp += 5; hearts(4);
+    if (!R) say = '둘 다 쓰다듬어 줬네. 기분 좋아!';
+  }
+  render();
+}
+function setCond(k, v) { S[k] = v; R = null; say = ''; render(); loadWeather(); }
+function toggleCat(c) { setCond('cats', S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.concat(c)); }
+function planDone(id) { const p = S.plans.find(x => x.id === id); if (p && !p.done) { p.done = true; S.exp += 30; say = '다녀왔구나! 나 좀 큰 것 같아.'; R = null; hearts(6); render(); } }
+function planDel(id) { S.plans = S.plans.filter(x => x.id !== id); render(); }
+function moveMonth(n) { const d = new Date(cal.y, cal.m + n, 1); cal = { y: d.getFullYear(), m: d.getMonth() }; render(); }
+function pickDay(d) { if (d >= today()) setCond('date', d); }
+
+// ── 연출 ──
+function hearts(n) {
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    const h = document.createElement('span');
+    h.className = 'heart'; h.textContent = '💗';
+    h.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+    $('stagebox').appendChild(h);
+    setTimeout(() => h.remove(), 1000);
+  }, i * 110);
+}
+function anim(cls, ms) { const p = $('pet'); p.classList.remove('squish', 'pop'); void p.offsetWidth; p.classList.add(cls); setTimeout(() => p.classList.remove(cls), ms); }
+const squish = () => anim('squish', 450);
+
+// ── 그리기 ──
+function petSvg(lv) {
+  if (lv === 0) return `
+    <ellipse cx="100" cy="182" rx="50" ry="8" fill="#f3d3c4"/>
+    <ellipse cx="100" cy="115" rx="52" ry="66" fill="#fff" stroke="#ffc4ad" stroke-width="4"/>
+    <circle cx="82" cy="95" r="9" fill="#ffd9c9"/><circle cx="118" cy="130" r="12" fill="#ffd9c9"/><circle cx="110" cy="75" r="6" fill="#ffd9c9"/>`;
+  const r = [0, 46, 58, 70][lv], cy = 180 - r;
+  const ears = lv >= 2 ? `<ellipse cx="${100 - r * .6}" cy="${cy - r * .8}" rx="${r * .22}" ry="${r * .38}" fill="#ffb199"/><ellipse cx="${100 + r * .6}" cy="${cy - r * .8}" rx="${r * .22}" ry="${r * .38}" fill="#ffb199"/>` : '';
+  const bow = lv >= 3 ? `<path d="M100 ${cy - r + 4} l-16 -12 v24 z M100 ${cy - r + 4} l16 -12 v24 z" fill="#e8603c"/>` : '';
+  return `
+    <ellipse cx="100" cy="184" rx="${r * .8}" ry="7" fill="#f3d3c4"/>${ears}
+    <ellipse cx="100" cy="${cy}" rx="${r}" ry="${r * .92}" fill="#ffb199"/>
+    <ellipse cx="100" cy="${cy + r * .3}" rx="${r * .55}" ry="${r * .42}" fill="#ffe3d8"/>
+    <circle cx="${100 - r * .35}" cy="${cy - r * .1}" r="${r * .1}" fill="#3d2c2c"/>
+    <circle cx="${100 + r * .35}" cy="${cy - r * .1}" r="${r * .1}" fill="#3d2c2c"/>
+    <circle cx="${100 - r * .58}" cy="${cy + r * .12}" r="${r * .12}" fill="#ff8a8a" opacity=".6"/>
+    <circle cx="${100 + r * .58}" cy="${cy + r * .12}" r="${r * .12}" fill="#ff8a8a" opacity=".6"/>
+    <path d="M${100 - r * .12} ${cy + r * .1} q${r * .12} ${r * .14} ${r * .24} 0" stroke="#3d2c2c" stroke-width="3" fill="none" stroke-linecap="round"/>${bow}`;
+}
+function drawPet(lv) {
+  // img/0~3.png 이 있으면 그 그림, 없으면 임시 그림. 단계가 낮을수록 작게.
+  const size = [60, 56, 76, 96][lv];
+  const pet = $('pet');
+  pet.innerHTML = `<img src="img/${lv}.png" alt="" style="width:${size}%;height:${size}%">`;
+  pet.firstChild.onerror = () => { pet.innerHTML = `<svg viewBox="0 0 200 200" style="width:${size}%;height:${size}%">${petSvg(lv)}</svg>`; };
+}
+function weatherText() {
+  const w = weatherNow(), md = `${+S.date.slice(5, 7)}/${+S.date.slice(8)} ${S.area}`;
+  if (w.state === 'loading') return [`${md} 예보 확인 중…`, false];
+  if (w.state === 'none') return [`${md} · 아직 예보가 없는 날이에요 (16일 이내만 나와요)`, false];
+  if (w.state === 'fail') return [`${md} · 예보를 못 불러왔어요 (인터넷 확인)`, false];
+  const base = `${skyIcon(w.code)} ${md} ${skyName(w.code)}${w.pop != null ? ` · 강수확률 ${w.pop}%` : ''}`;
+  return isWet(w.code) ? [`${base} → 실내 데이트로 골라요`, true] : [base, false];
+}
+function render() {
+  const lv = level(), cur = STAGES[lv], nxt = STAGES[lv + 1], t = today();
+  $('petName').textContent = S.name;
+  $('streak').textContent = `🔥 ${S.streak}일 연속`;
+  if (lv !== shownLv) {
+    const grew = shownLv >= 0 && lv > shownLv;
+    shownLv = lv; drawPet(lv);
+    if (grew) { anim('pop', 900); hearts(8); if (!R) say = `나 <b>${cur.label}</b> 됐어! 고마워.`; }
+  }
+  $('lv').textContent = `${cur.label} 단계`;
+  $('next').textContent = nxt ? `${nxt.label}까지 ${nxt.exp - S.exp}` : '다 자랐어요';
+  $('barFill').style.width = (nxt ? (S.exp - cur.exp) / (nxt.exp - cur.exp) * 100 : 100) + '%';
+  $('feedMe').className = 'btn small' + (S.me === t ? ' done' : '');
+  $('feedMe').textContent = S.me === t ? '나 ✓ 쓰다듬었어' : '🤍 내가 쓰다듬기';
+  $('feedYou').className = 'btn small ' + (S.you === t ? 'done' : 'sub');
+  $('feedYou').textContent = S.you === t ? '상대 ✓ 쓰다듬었어' : '🤍 상대가 쓰다듬기';
+
+  $('area').innerHTML = Object.keys(AREAS).map(a => `<option ${a === S.area ? 'selected' : ''}>${a}</option>`).join('');
+  $('date').value = S.date; $('date').min = t;
+  $('times').innerHTML = Object.keys(TIMES).map(k => `<button class="chip ${S.time === k ? 'on' : ''}" onclick="setCond('time','${k}')">${TIMES[k]}</button>`).join('');
+  $('cats').innerHTML = CATS.map(c => `<button class="chip ${S.cats.includes(c) ? 'on' : ''}" onclick="toggleCat('${c}')">${c}</button>`).join('');
+  $('shoes').className = 'chip' + (S.shoes ? ' on' : '');
+  $('shoes').textContent = S.shoes ? '👠 구두 신었어' : '구두 신었어';
+  const [wt, wet] = weatherText();
+  $('weather').textContent = wt; $('weather').className = 'weather' + (wet ? ' wet' : '');
+
+  // 말풍선 + 추천 카드
+  if (R) {
+    const p = R.place;
+    const why = wetDay() ? `그날 ${skyName(weatherNow().code)} 온대서 실내로 골랐어.` : S.shoes ? '구두 신었으니까 실내로 골랐어.' : R.random ? '아무 데나 하나 뽑아봤어!' : '';
+    $('bubble').innerHTML = `<b>${p.name}</b> 어때?${why ? '<br>' + why : ''}`;
+    $('recCard').innerHTML = `
+      <div class="card rec">
+        ${R.random ? '<span class="tag">🎲 랜덤</span>' : ''}<span class="tag">${p.cat}</span><span class="tag">${p.indoor ? '실내' : '야외'}</span><span class="tag">${S.time === 'day' ? '낮' : '저녁'}</span>
+        <div class="recname">${p.name}</div>
+        <div class="small">${p.why}${R.live ? ` · <a href="${p.url}" target="_blank" rel="noopener">지도에서 보기</a>` : ''}</div>
+        <div class="row">
+          <button class="btn ${R.me ? 'done' : ''}" onclick="pick('me')">${R.me ? '나 ✓ 좋아' : '나는 여기 좋아'}</button>
+          <button class="btn ${R.you ? 'done' : 'sub'}" onclick="pick('you')">${R.you ? '상대 ✓ 좋대' : '상대도 좋대'}</button>
+        </div>
+        <div class="small" style="margin-top:10px;text-align:center">둘 다 좋다고 하면 ${+S.date.slice(5, 7)}월 ${+S.date.slice(8)}일 달력에 들어가요</div>
+      </div>`;
+  } else {
+    $('bubble').innerHTML = say || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : '오늘은 어디로 갈까?<br>아래에서 골라주면 내가 찾아볼게!');
+    $('recCard').innerHTML = '';
+  }
+
+  // 달력
+  $('calTitle').textContent = `${cal.y}년 ${cal.m + 1}월`;
+  const first = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
+  const has = new Set(S.plans.map(p => p.date));
+  let h = ['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="small">${d}</div>`).join('') + '<div></div>'.repeat(first);
+  for (let d = 1; d <= days; d++) {
+    const ds = fmt(new Date(cal.y, cal.m, d));
+    h += `<div class="d${has.has(ds) ? ' has' : ''}${ds === S.date ? ' sel' : ''}${ds === t ? ' today' : ''}${ds < t ? ' past' : ''}" onclick="pickDay('${ds}')">${d}</div>`;
+  }
+  $('cal').innerHTML = h;
+  const list = S.plans.slice().sort((a, b) => a.date.localeCompare(b.date));
+  $('plans').innerHTML = list.length ? list.map(p => `
+    <div class="plan"><span><span class="small">${+p.date.slice(5, 7)}/${+p.date.slice(8)} ${p.time === 'day' ? '낮' : '저녁'} · ${p.area}</span><br>${p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${p.name}</a>` : p.name}</span>
+    <span style="display:flex;gap:4px;flex:none">${p.done ? '<span class="small">다녀옴 ✓</span>' : `<button class="mini" onclick="planDone(${p.id})">다녀왔어</button><button class="mini sub" onclick="planDel(${p.id})">취소</button>`}</span></div>`).join('')
+    : '<div class="small" style="margin:10px 2px">둘 다 "좋아"를 누르면 여기에 약속이 잡혀요.</div>';
+  save();
+}
+
+$('area').onchange = e => setCond('area', e.target.value);
+$('date').onchange = e => { if (e.target.value) setCond('date', e.target.value); };
+$('shoes').onclick = () => setCond('shoes', !S.shoes);
+$('rec').onclick = () => recommend(false);
+$('rand').onclick = () => recommend(true);
+$('feedMe').onclick = () => feed('me');
+$('feedYou').onclick = () => feed('you');
+$('prevM').onclick = () => moveMonth(-1);
+$('nextM').onclick = () => moveMonth(1);
+$('pet').onclick = () => { squish(); hearts(1); };
+$('nameBtn').onclick = () => { const n = prompt('이름을 지어 주세요', S.name); if (n && n.trim()) { S.name = n.trim().slice(0, 8); render(); } };
+$('reset').onclick = e => { e.preventDefault(); if (confirm('처음부터 다시 할까요?')) { S = fresh(); R = null; say = ''; render(); loadWeather(); } };
+render();
+loadWeather();
+</script>
+</body>
+</html>
