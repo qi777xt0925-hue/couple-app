@@ -214,6 +214,7 @@
     <div id="news"></div>
     <h2>둘이 연결</h2>
     <div id="link"></div>
+    <div id="acct"></div>
     <div class="small" style="margin-top:22px;text-align:center"><a href="#" onclick="showIntro(0);return false">처음 설명 다시 보기</a></div>
     <div class="note">
       시제품 안내 — 장소·주차장·지하철역은 카카오 지도의 실제 정보, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다.
@@ -1033,6 +1034,11 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="small" style="margin-top:10px">링크가 안 될 때만: 코드 <b style="letter-spacing:.12em">${S.couple}</b></div>
     </div>`;
 
+  $('acct').innerHTML = !KAKAO_READY && !kakaoOn ? '' : kakaoOn
+    ? '<div class="plan"><b>🔐 카카오 계정으로 보관 중</b><div class="small" style="margin-top:4px">다른 브라우저나 새 폰에서도 카카오로 로그인하면 편지와 달력이 그대로 나와요.</div></div>'
+    : `<div class="plan"><div class="small" style="margin-bottom:10px">지금은 <b>이 브라우저에서만</b> 기록이 보여요. 카카오로 로그인해 두면 폰을 바꾸거나 다른 브라우저로 열어도 그대로예요. ${acctMsg}</div>
+        <div class="row"><button class="btn small" style="background:#FEE500;color:#191600;box-shadow:0 4px 0 #d9c400" onclick="kakaoLogin()">카카오로 로그인</button></div></div>`;
+
   // 잡힌 데이트
   const list = S.plans.slice().sort((a, b) => a.date.localeCompare(b.date));
   $('plans').innerHTML = list.length ? list.map(p => `
@@ -1099,7 +1105,10 @@ async function fbReady() {
   if (!window.firebase) return false;
   try {
     if (!firebase.apps.length) firebase.initializeApp(FB);
-    uid = (await firebase.auth().signInAnonymously()).user.uid;
+    // 이미 로그인돼 있으면(카카오로 이어 둔 계정 포함) 그 계정을 쓰고, 없을 때만 이름 없는 계정을 만든다
+    const cur = await new Promise(res => { const off = firebase.auth().onAuthStateChanged(u => { off(); res(u); }); });
+    const user = cur || (await firebase.auth().signInAnonymously()).user;
+    uid = user.uid; kakaoOn = user.providerData.some(p => p.providerId === 'oidc.kakao');
     db = firebase.firestore();
     return true;
   } catch (e) { console.warn(e); return false; }
@@ -1158,6 +1167,34 @@ function startSync() {
   }, e => { console.warn(e); linkMsg = '연결이 끊겼어요. 다시 시도해 주세요.'; synced = false; render(); });
 }
 function stopSync(keep) { if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
+// ── 카카오 로그인: 지금 계정에 카카오를 이어 붙인다. 다른 브라우저·새 폰에서 로그인하면 같은 계정으로 돌아온다 ──
+// 준비물(콘솔 설정)은 relay/README.md 아래 "카카오 로그인" 참고. 설정 전에는 '아직 켜지지 않았어요'로 안내한다.
+const KAKAO_READY = false;                             // 콘솔 설정(relay/README.md)을 마치면 true 로. 그 전에는 버튼을 숨긴다
+let kakaoOn = false, acctMsg = '';
+const saveProfile = () => { if (db && uid) db.collection('users').doc(uid).set({ couple: S.couple || '', at: Date.now() }).catch(() => {}); };
+async function kakaoLogin() {
+  acctMsg = '카카오로 이동하는 중…'; render();
+  if (!(await fbReady())) { acctMsg = '서버에 연결하지 못했어요.'; return render(); }
+  const prov = new firebase.auth.OAuthProvider('oidc.kakao');
+  try {
+    await firebase.auth().currentUser.linkWithPopup(prov);       // 처음: 지금 쓰던 계정에 카카오를 붙인다 (기록 그대로)
+    kakaoOn = true; acctMsg = ''; saveProfile();
+  } catch (e) {
+    if (e.code === 'auth/credential-already-in-use' && e.credential) {     // 이미 다른 기기에서 붙여 둔 카카오 계정 → 그 계정으로 바꾸고 기록을 불러온다
+      try {
+        const u = (await firebase.auth().signInWithCredential(e.credential)).user;
+        stopSync(); uid = u.uid; kakaoOn = true; acctMsg = '';
+        const doc = await db.collection('users').doc(uid).get(), code = doc.exists ? doc.data().couple : '';
+        S.couple = code || ''; S.letters = []; S.log = []; localStorage.setItem(KEY, JSON.stringify(S));
+        if (code) { startSync(); say = '다시 만났네!<br>편지는 내가 잘 갖고 있었어.'; setTimeout(() => { say = ''; render(); }, 8000); }
+      } catch (e2) { console.warn(e2); acctMsg = '로그인하지 못했어요. 다시 시도해 주세요.'; }
+    } else {
+      console.warn(e);
+      acctMsg = e.code === 'auth/operation-not-allowed' ? '카카오 로그인이 아직 켜지지 않았어요.' : /popup/.test(e.code || '') ? '로그인 창이 닫혔어요. 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 시도해 주세요.';
+    }
+  }
+  render();
+}
 async function inviteNow() { if (!S.couple) await createCouple(); if (S.couple) shareCode(); }
 async function createCouple() {
   linkMsg = '만드는 중…'; render();
@@ -1168,7 +1205,7 @@ async function createCouple() {
     try {
       members = [uid];
       await db.collection('couples').doc(code).set({ members: [uid], shared: sharedOf(), by: uid, at: Date.now() });
-      S.couple = code; linkMsg = ''; localStorage.setItem(KEY, JSON.stringify(S)); startSync(); return render();
+      S.couple = code; linkMsg = ''; localStorage.setItem(KEY, JSON.stringify(S)); saveProfile(); startSync(); return render();
     } catch (e) { console.warn(e); }
   }
   members = []; linkMsg = '코드를 만들지 못했어요. 다시 눌러 주세요.'; render();
@@ -1181,7 +1218,7 @@ async function joinCouple(given) {
   try {
     await db.collection('couples').doc(code).update({ members: firebase.firestore.FieldValue.arrayUnion(uid) });
     S.couple = code; linkMsg = ''; R = null; say = '둘이 연결됐어!<br>이제 편지를 전해 줄 수 있어.'; setTimeout(() => { say = ''; render(); }, 8000);
-    localStorage.setItem(KEY, JSON.stringify(S)); startSync(); go('home');
+    localStorage.setItem(KEY, JSON.stringify(S)); saveProfile(); startSync(); go('home');
   } catch (e) {
     console.warn(e);
     linkMsg = e.code === 'not-found' ? '그런 코드가 없어요. 다시 확인해 주세요.' : e.code === 'permission-denied' ? '이미 두 명이 연결된 초대예요. 전에 카톡 안 화면 같은 다른 곳에서 열어 연결했다면, 상대에게 새 초대 링크를 받아 주세요.' : '연결하지 못했어요. 다시 시도해 주세요.';
@@ -1190,7 +1227,7 @@ async function joinCouple(given) {
 }
 function unlinkCouple() {
   if (linked() && !confirm('연결을 끊을까요? 이 폰에 있는 기록은 남아요.')) return;
-  stopSync(); S.couple = ''; linkMsg = ''; render();
+  stopSync(); S.couple = ''; linkMsg = ''; saveProfile(); render();
 }
 function shareCode() {
   const url = location.origin + location.pathname + '?c=' + S.couple, text = `${S.name}가 우리 편지를 전해 준대. 같이 쓰자! 초대 코드 ${S.couple}`;

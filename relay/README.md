@@ -19,3 +19,26 @@
 3. 나온 주소(https://couple-route.<계정>.workers.dev)를 index.html 의 `ROUTE_LIVE` 에 적고 푸시
 
 무료 한도: 카카오 도보 경로 하루 1,000건(코스 1개 = 1건), Cloudflare 하루 10만 건.
+
+# 카카오 로그인 (기록을 계정에 묶기)
+
+앱의 "카카오로 로그인" 버튼은 Firebase 의 OpenID Connect 로그인(`oidc.kakao`)을 쓴다. 서버는 필요 없고 콘솔 설정만 하면 된다.
+키와 시크릿은 본인이 직접 붙여 넣는다 (채팅·코드에 적지 않는다).
+
+## 1. 카카오 개발자 콘솔 (앱 1692984)
+1. 카카오 로그인 → 사용 설정 ON
+2. 카카오 로그인 → OpenID Connect ON
+3. 카카오 로그인 → Redirect URI 에 `https://couple-app-6f39e.firebaseapp.com/__/auth/handler` 추가
+4. 앱 키 → REST API 키 복사, (보안) 클라이언트 시크릿 발급·복사
+
+## 2. Firebase 콘솔 (couple-app-6f39e)
+1. Authentication → 설정에서 "Identity Platform 으로 업그레이드" (무료 Spark 그대로, 카드 불필요. 약관 동의는 본인이)
+2. Authentication → 로그인 방법 → 새 제공업체 → OpenID Connect
+   - 이름: `kakao` (제공업체 ID 가 `oidc.kakao` 가 되어야 함)
+   - 클라이언트 ID: 카카오 REST API 키 / 클라이언트 보안 비밀: 카카오 클라이언트 시크릿
+   - 발급자(issuer): `https://kauth.kakao.com` / 승인 유형: 코드 흐름
+3. Authentication → 설정 → 승인된 도메인에 `qi777xt0925-hue.github.io` 추가
+4. Firestore 규칙에 아래를 추가해 게시
+   ```
+   match /users/{u} { allow read, write: if request.auth != null && request.auth.uid == u; }
+   ```
