@@ -1021,15 +1021,16 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
   // 홈: 둘이 연결
   $('link').innerHTML = !S.couple ? `
     <div class="plan" style="margin-top:0">
-      <div class="small" style="margin-bottom:10px">각자 폰에서 같은 ${S.name}와 달력을 보려면 연결하세요. ${linkMsg}</div>
-      <div class="row"><button class="btn small" onclick="createCouple()">초대 코드 만들기</button><button class="btn small sub" onclick="joinCouple()">코드 입력하기</button></div>
+      <div class="small" style="margin-bottom:10px">초대 링크를 보내고, 상대가 그 링크를 <b>누르기만 하면</b> 연결돼요. 코드를 적을 필요 없어요. ${linkMsg}</div>
+      <div class="row"><button class="btn small" onclick="inviteNow()">💌 상대에게 초대 보내기</button></div>
+      <div class="small" style="margin-top:10px;text-align:center"><a href="#" onclick="joinCouple();return false">링크 대신 코드를 받았어요</a></div>
     </div>` : linked() ? `
     <div class="plan" style="margin-top:0"><div class="head" style="margin:0"><span>💞 <b>연결됨</b> <span class="small">코드 ${S.couple}</span></span><button class="mini sub" onclick="unlinkCouple()">연결 끊기</button></div></div>` : `
     <div class="plan" style="margin-top:0">
-      <div class="small">초대 코드</div>
-      <div style="font-size:28px;font-weight:800;letter-spacing:.18em;margin:2px 0 8px">${S.couple}</div>
-      <div class="small" style="margin-bottom:10px">상대가 이 코드를 입력하면 연결돼요. ${linkMsg}</div>
-      <div class="row"><button class="btn small" onclick="shareCode()">초대 링크 보내기</button><button class="btn small sub" onclick="unlinkCouple()">취소</button></div>
+      <div style="font-weight:800;margin-bottom:4px">⏳ 상대를 기다리는 중</div>
+      <div class="small" style="margin-bottom:10px">상대가 초대 링크를 누르면 바로 연결돼요. 이 화면은 그대로 둬도 돼요. ${linkMsg}</div>
+      <div class="row"><button class="btn small" onclick="shareCode()">💌 초대 링크 다시 보내기</button><button class="btn small sub" onclick="unlinkCouple()">취소</button></div>
+      <div class="small" style="margin-top:10px">링크가 안 될 때만: 코드 <b style="letter-spacing:.12em">${S.couple}</b></div>
     </div>`;
 
   // 잡힌 데이트
@@ -1183,7 +1184,7 @@ async function joinCouple(given) {
     localStorage.setItem(KEY, JSON.stringify(S)); startSync(); go('home');
   } catch (e) {
     console.warn(e);
-    linkMsg = e.code === 'not-found' ? '그런 코드가 없어요. 다시 확인해 주세요.' : e.code === 'permission-denied' ? '이미 두 명이 연결된 코드예요.' : '연결하지 못했어요. 다시 시도해 주세요.';
+    linkMsg = e.code === 'not-found' ? '그런 코드가 없어요. 다시 확인해 주세요.' : e.code === 'permission-denied' ? '이미 두 명이 연결된 초대예요. 전에 카톡 안 화면 같은 다른 곳에서 열어 연결했다면, 상대에게 새 초대 링크를 받아 주세요.' : '연결하지 못했어요. 다시 시도해 주세요.';
     render();
   }
 }
@@ -1201,10 +1202,21 @@ function shareCode() {
 render();
 loadWeather();
 const invite = new URLSearchParams(location.search).get('c');
-function afterIntro() {                                // 초대 링크로 들어왔으면 설명을 본 뒤에 연결을 묻는다
-  if (S.couple || !invite || !/^[A-Z0-9]{6}$/i.test(invite)) return;
+const inKakao = /KAKAOTALK/i.test(navigator.userAgent);
+function afterIntro(here) {                            // 초대 링크로 들어왔으면 설명을 본 뒤 바로 연결한다 (코드 입력·확인 없음)
+  if (!invite || !/^[A-Z0-9]{6}$/i.test(invite)) return;
+  const code = invite.toUpperCase();
+  if (S.couple === code) return history.replaceState(null, '', location.pathname);
+  if (inKakao && !here) {                              // 카톡 안 화면에서 연결하면 나중에 크롬·사파리에서 열었을 때 기록이 없다
+    const el = $('intro'); el.hidden = false;
+    el.innerHTML = `<div class="big">🌐</div><h3>크롬·사파리에서<br>열어 주세요</h3><p>지금은 카카오톡 안 화면이에요.<br>여기서 연결하면 나중에 다른 브라우저에서 열었을 때 편지가 안 보여요.</p><div class="dots"></div>
+      <button class="btn" onclick="location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)">다른 브라우저로 열기</button>
+      <button class="skip" onclick="$('intro').hidden=true;afterIntro(true)">그냥 여기서 쓸게요</button>`;
+    return;
+  }
   history.replaceState(null, '', location.pathname);
-  if (confirm(`초대 코드 ${invite.toUpperCase()}로 상대와 연결할까요?`)) joinCouple(invite);
+  if (S.couple) { if (!confirm('초대받은 상대와 연결할까요? 내가 만들어 둔 초대는 지워져요.')) return; stopSync(); S.couple = ''; }
+  joinCouple(code);
 }
 (async () => {
   if (S.couple) { if (await fbReady()) startSync(); else { linkMsg = '서버에 연결하지 못했어요.'; render(); } }
