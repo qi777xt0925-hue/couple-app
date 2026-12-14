@@ -72,6 +72,13 @@
   h2 small { font-size: 12px; font-weight: 500; color: var(--sub); margin-left: 6px; }
   .card { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
   .field { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+  .mood { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .pet.sad { animation-duration: 5s; } .pet.sad img { filter: saturate(.55) brightness(.97); }
+  .pet.happy { animation-duration: 1.6s; }
+  .qa .q { font-size: 16px; font-weight: 800; line-height: 1.45; margin-bottom: 10px; }
+  .qa .ans { background: var(--bg); border-radius: 12px; padding: 9px 12px; font-size: 14px; margin-top: 6px; }
+  .qa .ans b { font-size: 12px; color: var(--sub); display: block; margin-bottom: 2px; }
+  .feel button { font-size: 20px; background: none; border: 0; padding: 2px 4px; cursor: pointer; }
   .morebtn { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 0 4px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--peach-deep); cursor: pointer; }
   .morebtn small { display: block; font-weight: 500; color: var(--sub); margin-top: 3px; }
   #more .field:first-child { border-top: 1px solid var(--line); margin-top: 8px; }
@@ -156,6 +163,7 @@
       <span class="streak" id="streak"></span>
     </div>
     <div class="names" id="names"></div>
+    <div class="mood" id="mood"></div>
     <div class="hero">
       <div class="bubble" id="bubble"></div>
       <div class="stagebox" id="stagebox">
@@ -172,6 +180,7 @@
       </div>
     </div>
     <div id="guide"></div>
+    <div id="daily"></div>
     <h2>다음 데이트</h2>
     <div id="nextDate"></div>
     <h2>소식</h2>
@@ -270,10 +279,12 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, must: null, guideOff: false, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, must: null, guideOff: false, qa: { date: '', mine: '', yours: '' }, qaPaid: '', qaLog: [], plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
 if (!S.log) S.log = [];
+if (!S.qa) S.qa = { date: '', mine: '', yours: '' };
+if (!S.qaLog) S.qaLog = [];
 if (!S.start) { S.start = S.time === 'night' ? 18 : 12; S.hours = 4; }
 if (S.date < today()) S.date = today();
 let R = null;            // 지금 보여주는 코스 { stops, me, you, random, notes }
@@ -712,6 +723,46 @@ function legText(a, b) {
   return real ? `🚶 <b>${a.name}</b>에서 걸어서 ${real.min}분 (${dist}) <span style="color:var(--sub);font-size:11px">· 실제 길 기준</span>${far}`
     : `🚶 <b>${a.name}</b>에서 걸어서 약 ${walkMin(m)}분 (${dist})${far}`;
 }
+// ── 펫 기분: 쓰다듬기·데이트 약속에 따라 달라진다 ──
+function mood() {
+  if (level() === 0) return null;
+  const t = today(), days = d => Math.round((new Date(t + 'T00:00:00') - new Date(d + 'T00:00:00')) / 864e5);
+  const up = S.plans.filter(p => !p.done && p.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (up && -days(up.date) <= 1) return { k: 'happy', icon: '🥰', text: '설레는 중', talk: '' };
+  if (S.me === t && S.you === t) return { k: 'happy', icon: '😊', text: '기분 좋아', talk: '둘 다 와 줘서 좋아!<br>오늘의 질문도 해 볼래?' };
+  if (!S.lastBoth || days(S.lastBoth) >= 3) return { k: 'sad', icon: '🥺', text: '시무룩해', talk: '요즘 둘 다 안 와서 심심했어…<br>쓰다듬어 줘.' };
+  if (!up) return { k: '', icon: '😗', text: '심심해', talk: '언제 만날 거야?<br>코스 탭에서 날짜를 골라줘!' };
+  return { k: '', icon: '🙂', text: '편안해', talk: '데이트 날 기다리는 중이야.' };
+}
+// ── 오늘의 질문: 날짜로 정해지는 질문 하나. 둘 다 답해야 서로의 답이 보인다 ──
+const QUESTIONS = ['요즘 제일 먹고 싶은 음식은?', '같이 가 보고 싶은 여행지 한 곳은?', '처음 만난 날 가장 기억나는 장면은?', '내가 해 줬을 때 제일 좋았던 말은?', '이번 주에 제일 힘들었던 일은?',
+  '다음 데이트에서 꼭 하고 싶은 것 하나는?', '상대의 어떤 습관이 귀여워?', '올해 안에 같이 해 보고 싶은 것은?', '요즘 자주 듣는 노래는?', '쉬는 날 아침, 제일 하고 싶은 일은?',
+  '우리 사진 중에 제일 좋아하는 한 장은?', '상대에게 고마웠는데 말 못 한 일은?', '어릴 때 꿈은 뭐였어?', '스트레스 받을 때 어떻게 해 주면 좋아?', '같이 배워 보고 싶은 것은?',
+  '지금 가장 갖고 싶은 물건은?', '우리가 처음 싸웠던 이유, 기억나?', '10년 뒤 우리는 어떤 모습일까?', '비 오는 날 하고 싶은 데이트는?', '내가 모르는 너의 사소한 취향 하나는?',
+  '최근에 제일 크게 웃었던 순간은?', '둘이서만 아는 말이나 장난이 있다면?', '기념일에 받고 싶은 건 선물? 편지? 시간?', '집에서 하루 종일 같이 있는다면 뭘 할까?', '상대가 해 준 음식 중 최고는?',
+  '요즘 가장 큰 고민은?', '연락은 얼마나 자주 하는 게 편해?', '내가 서운했던 걸 하나만 말한다면?', '다시 가고 싶은 데이트 장소는?', '오늘 하루를 한 단어로 말하면?',
+  '같이 보고 싶은 영화나 드라마는?', '상대의 첫인상은 어땠어?', '돈 걱정 없이 하루를 쓴다면?', '나에게 붙여 주고 싶은 별명은?', '힘이 되는 한마디를 해 준다면?',
+  '계절 중 언제의 우리가 제일 좋아?', '같이 키우고 싶은 동물은?', '상대가 제일 멋있어 보일 때는?', '우리만의 규칙을 하나 만든다면?', '오늘 상대에게 해 주고 싶은 말은?'];
+const todayQ = () => { const d = new Date(today() + 'T00:00:00'); return QUESTIONS[Math.floor(d / 864e5) % QUESTIONS.length]; };
+let qaDraft = { mine: '', yours: '' }, qaOpen = false;
+function qaToday() { if (S.qa.date !== today()) S.qa = { date: today(), mine: '', yours: '' }; return S.qa; }
+function answerQ(who) {
+  const v = (qaDraft[who] || '').trim().slice(0, 120); if (!v) return;
+  const q = qaToday(); if (q[who]) return;
+  q[who] = v; qaDraft[who] = '';
+  if (who === 'mine') addLog('오늘의 질문에 답했어');
+  qaSettle(); hearts(2); render();
+}
+function qaSettle() {                                    // 둘 다 답했으면 한 번만 보상을 주고 기록에 남긴다
+  const q = qaToday();
+  if (!q.mine || !q.yours || S.qaPaid === q.date) return;
+  S.qaPaid = q.date; S.exp += 5;
+  S.qaLog = S.qaLog.filter(x => x.date !== q.date).concat({ date: q.date, q: todayQ(), a: { [uid || 'me']: q.mine, [uid ? partner() : 'you']: q.yours } }).slice(-60);
+  if (!R) say = '둘 다 답했네!<br>서로의 답을 봐 봐.';
+}
+const esc2 = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function setFeel(id, f) { const p = S.plans.find(x => x.id === id); if (p) { p.feel = f; render(); } }
+function setMemo(id) { const p = S.plans.find(x => x.id === id); if (!p) return; const v = prompt('이 날을 한 줄로 남겨요', p.memo || ''); if (v !== null) { p.memo = v.trim().slice(0, 60); render(); } }
 function dayTalk() {
   const t = today(), up = S.plans.filter(p => !p.done && p.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (!up) return '';
@@ -814,7 +865,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
         <div class="small" style="margin-top:10px;text-align:center">둘 다 좋다고 하면 ${md(S.date)} 달력에 들어가요. 한 명이라도 별로면 새로 짜요.</div>
       </div>`;
   } else {
-    $('bubble').innerHTML = say || dayTalk() || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : '언제 만날 거야?<br>코스 탭에서 날짜를 골라줘!');
+    $('bubble').innerHTML = say || dayTalk() || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : (mood().talk || '언제 만날 거야?<br>코스 탭에서 날짜를 골라줘!'));
     $('petSay').innerHTML = say && (busy || /코스|지도/.test(say)) ? sayBox(say) : '';
     $('courseCard').innerHTML = '';
   }
@@ -831,6 +882,24 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="small" style="margin-bottom:10px">아직 잡힌 데이트가 없어요</div>
       <div class="row"><button class="btn" onclick="go('course')">데이트 코스 짜러 가기</button></div>
     </div>`;
+
+  // 홈: 기분, 오늘의 질문
+  const mo = mood(), went = S.plans.filter(p => p.done).length;
+  $('mood').innerHTML = (mo ? `${mo.icon} ${S.name}는 지금 <b>${mo.text}</b>` : '🥚 아직 알이에요') + (went ? ` · 함께한 데이트 ${went}번` : '');
+  $('pet').className = 'pet ' + (mo ? mo.k : '');
+  const q = qaToday(), meK = uid || 'me', both = q.mine && q.yours, esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const box = (who, ph) => `<div style="display:flex;gap:6px;margin-top:6px"><input placeholder="${ph}" maxlength="120" value="${esc(qaDraft[who])}" oninput="qaDraft.${who}=this.value" onkeydown="if(event.key==='Enter')answerQ('${who}')"><button class="mini" onclick="answerQ('${who}')">답하기</button></div>`;
+  const old = S.qaLog.filter(x => x.date !== q.date).slice().reverse();
+  $('daily').innerHTML = `<h2>오늘의 질문</h2><div class="card qa">
+    <div class="q">Q. ${todayQ()}</div>
+    ${q.mine ? `<div class="ans"><b>${mn()}</b>${esc(q.mine)}</div>` : box('mine', '내 답 적기')}
+    ${both ? `<div class="ans"><b>${yn()}</b>${esc(q.yours)}</div>`
+      : linked() ? `<div class="small" style="margin-top:8px">${q.yours ? `${yn()}는 답했어요. 나도 답하면 서로 보여요.` : q.mine ? `${yn()} 답을 기다리는 중이에요.` : '둘 다 답해야 서로의 답이 보여요.'}</div>`
+      : q.yours ? '<div class="small" style="margin-top:8px">상대 답은 내가 답하면 보여요.</div>' : box('yours', `${yn()} 답 적기`)}
+    ${both ? `<div class="small" style="margin-top:8px">둘 다 답해서 ${S.name}가 조금 자랐어요 (+5)</div>` : ''}
+    ${old.length ? `<div class="small" style="margin-top:10px"><a href="#" onclick="qaOpen=!qaOpen;render();return false">지난 질문 ${old.length}개 ${qaOpen ? '접기' : '보기'}</a></div>` : ''}
+    ${qaOpen ? old.slice(0, 20).map(x => `<div class="ans"><b>${md(x.date)} · ${x.q}</b>${mn()}: ${esc(x.a[meK] || '')}<br>${yn()}: ${esc(Object.entries(x.a).filter(e => e[0] !== meK).map(e => e[1])[0] || '')}</div>`).join('') : ''}
+  </div>`;
 
   // 홈: 처음 온 사람 안내 (세 가지를 다 하거나 닫으면 사라진다)
   const steps = [
@@ -873,6 +942,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="head"><span class="small">${md(p.date)}(${dow(p.date)}) ${timeLabel(p.time)} · ${p.area} · ${p.mode === 'car' ? '차량' : '도보'}</span>
       <span style="display:flex;gap:4px">${p.done ? '<span class="small">다녀옴 ✓</span>' : `<button class="mini" onclick="planDone(${p.id})">다녀왔어</button><button class="mini sub" onclick="planDel(${p.id})">취소</button>`}</span></div>
       <ol>${p.stops.map(s => `<li>${s.at != null ? `<span class="small">${hm(s.at)}</span> ` : ''}<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>${s.park ? ` <span class="small">🅿️ ${s.park}</span>` : ''}</li>`).join('')}</ol>
+      ${p.done ? `<div class="feel" style="margin-top:6px">${p.feel ? `<span style="font-size:20px">${p.feel}</span> ` : ['😍', '😊', '🙂', '😐', '😢'].map(f => `<button onclick="setFeel(${p.id},'${f}')">${f}</button>`).join('')}<span class="small">${p.memo ? esc2(p.memo) + ' ' : p.feel ? '' : ' 어땠어?'}</span><a href="#" class="small" onclick="setMemo(${p.id});return false">${p.memo ? '고치기' : '한 줄 남기기'}</a></div>` : ''}
     </div>`).join('')
     : '<div class="small" style="margin:10px 2px">코스가 마음에 들어 둘 다 "좋아"를 누르면 여기에 잡혀요.</div>';
   save();
@@ -935,7 +1005,7 @@ async function fbReady() {
 function sharedOf() {
   const p = partner();
   return JSON.parse(JSON.stringify({
-    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, plans: S.plans,
+    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, plans: S.plans,
     proposal: R ? { date: S.date, start: S.start, hours: S.hours, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
   }));
 }
@@ -955,6 +1025,8 @@ function applyRemote(sh) {
   S.name = sh.name; S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
   if ((sh.names || {})[p]) S.yourName = sh.names[p];
+  if (sh.qaLog) S.qaLog = sh.qaLog; if (sh.qaPaid) S.qaPaid = sh.qaPaid;
+  if (sh.qa && sh.qa.date === today()) { const mine = qaToday().mine; S.qa = { date: sh.qa.date, mine: (sh.qa.a || {})[uid] || mine, yours: (sh.qa.a || {})[p] || '' }; qaSettle(); if (mine && !(sh.qa.a || {})[uid]) schedulePush(); }   // 동시에 답해서 내 답이 덮였으면 다시 올린다
   const fresh2 = (sh.log || []).filter(e => e.by !== uid && !S.log.some(o => o.t === e.t && o.by === e.by));
   S.log = sh.log || [];
   if (fresh2.length) { const e = fresh2[fresh2.length - 1]; toast(`${yn()} · ${e.text}`); notify(`${yn()} · ${e.text}`); if (tab === 'home' && !document.hidden) S.seenT = Date.now(); }
