@@ -191,6 +191,7 @@
       <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
       <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
       <div class="field"><label>특별한 날</label><span class="chips"><button class="chip" id="special">기념일이야</button></span></div>
+      <div class="field"><label>꼭 갈 곳</label><span style="flex:1"><div id="mustBox"></div></span></div>
       <div class="field"><label>예산</label><span style="flex:1"><select id="budget"></select><div class="small" style="margin-top:6px">둘이 합쳐서 쓰는 돈이에요</div></span></div>
       <div class="field"><label>신발</label><span class="chips"><button class="chip" id="shoes">구두 신었어</button></span></div>
       <div class="row" style="margin-top:12px">
@@ -256,7 +257,7 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, must: null, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
 if (!S.log) S.log = [];
@@ -459,11 +460,12 @@ async function findStop(slot, center, first, exclude, c, night) {
       if (slot === '맛집') d = d.filter(x => !/제과|베이커리|간식|카페|도시락|패스트푸드/.test(x.category_name));   // 밥이 되는 곳만
       // 놀거리·전시·산책을 찾는데 이름만 비슷한 식당·카페가 걸리면 뺀다 (보드게임·만화카페 같은 테마카페는 남긴다)
       if (['놀거리', '전시', '산책'].includes(slot)) d = d.filter(x => !/^음식점/.test(x.category_name) || (slot === '놀거리' && /테마카페/.test(x.category_name)));
+      if (slot === '산책') d = d.filter(x => !/숙박|호텔|모텔|부동산|주차/.test(x.category_name));
       if (slot === '카페') d = d.filter(x => !/테마카페/.test(x.category_name));
       if (slot === '맛집' && c.foods.length) d = d.filter(x => c.foods.some(f => (FOODCAT[f] || new RegExp(f)).test(x.category_name)));   // 고른 음식 종류만
       if (slot === '맛집' && (c.ate || []).length) { const alt = d.filter(x => !c.ate.includes(x.category_name.split(' > ').pop())); if (alt.length) d = alt; }
       if (!first && c.home) d = d.filter(x => meters({ lat: c.home[0], lon: c.home[1] }, { lat: +x.y, lon: +x.x }) <= (car ? 4000 : 1500));   // 첫 장소에서 너무 멀어지지 않게 (동네를 벗어나지 않는다)
-      if (cap[slot]) { const ok = d.filter(x => estCost(slot, x.category_name) <= cap[slot]); if (ok.length) d = ok; }
+      if (cap[slot] && !c.loose) d = d.filter(x => estCost(slot, x.category_name) <= cap[slot]);
       if (!d.length) continue;
       const un = d.filter(x => !been.has(x.place_name));
       const x = rnd((un.length ? un : d).slice(0, 10));
@@ -471,6 +473,7 @@ async function findStop(slot, center, first, exclude, c, night) {
                why: `${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}`, lat: +x.y, lon: +x.x, park: null, sub: null };
     }
   }
+  if (cap[slot] && !c.loose) { c.loose = true; const s = await findStop(slot, center, first, exclude, c, night); c.loose = false; return s; }   // 예산 안에서 못 찾았을 때만 넘는 곳
   return null;
 }
 async function buildCourse(random) {
@@ -486,8 +489,16 @@ async function buildCourse(random) {
   const stops = [], names = new Set();
   let center = S.center;
   const { slots, dropped } = slotsFor(c, random);
-  for (const { slot, at, night } of slots) {
-    const s = await findStop(slot, center, !stops.length, names, c, night);
+  let mi = -1;                                             // 꼭 갈 곳이 들어갈 칸: 같은 종류 칸 → 없으면 밥이 아닌 칸 → 그것도 없으면 첫 칸
+  if (S.must) {
+    mi = slots.findIndex(x => x.slot === S.must.slot);
+    if (mi < 0) mi = slots.findIndex(x => x.slot !== '맛집');
+    if (mi < 0) mi = 0;
+    center = [S.must.lat, S.must.lon]; c.home = center; names.add(S.must.name);
+    if (S.must.slot === '맛집') c.ate = [S.must.why.split(' · ')[0]];
+  }
+  for (const [si, { slot, at, night }] of slots.entries()) {
+    const s = si === mi ? { ...S.must, night: !!night } : await findStop(slot, center, !stops.length && !S.must, names, c, night);
     if (my !== buildId) return;
     if (s && slot === '맛집') c.ate = (c.ate || []).concat(s.why.split(' · ')[0]);
     if (s) { s.at = at; stops.push(s); names.add(s.name); center = [s.lat, s.lon]; if (!c.home) c.home = center; }
@@ -496,7 +507,7 @@ async function buildCourse(random) {
   // 예산을 넘으면: 돈 드는 놀거리·한잔을 무료 산책으로 바꾸고, 그래도 넘으면 비싼 곳부터 뺀다 (밥은 남긴다)
   if (c.budget && c.budget < 20) {
     for (let guard = 0; guard < 6 && totalCost(stops) > c.budget; guard++) {
-      const i = stops.map((x, k) => k).filter(k => stops[k].slot !== '맛집' && stops[k].est > 0).sort((a, b) => stops[b].est - stops[a].est)[0];
+      const i = stops.map((x, k) => k).filter(k => stops[k].slot !== '맛집' && stops[k].est > 0 && !stops[k].must).sort((a, b) => stops[b].est - stops[a].est)[0];
       if (i == null) break;
       const old = stops[i];
       const walk = c.outdoorOK && !stops.some(x => x.slot === '산책') && old.slot !== '카페'
@@ -582,6 +593,27 @@ function feed(who) {
     if (!R) say = '둘 다 쓰다듬어 줬네. 기분 좋아!';
   }
   render();
+}
+// ── 꼭 갈 곳: 내가 고른 한 곳을 코스에 넣고 나머지를 그 근처에서 짠다 ──
+let mustQ = '', mustList = null;
+function slotOf(path) {
+  if (/디저트|제과|베이커리|간식|커피/.test(path)) return '카페';     // 카카오는 디저트카페를 '테마카페' 밑에 둔다
+  return /테마카페|보드|만화|방탈출|오락|노래|볼링|당구|공방|스포츠|영화/.test(path) ? '놀거리' : /술집|호프|주점|와인|칵테일|바$/.test(path) ? '한잔'
+    : /카페|제과|베이커리|디저트|간식/.test(path) ? '카페' : /^음식점/.test(path) ? '맛집' : /미술|전시|갤러리|화랑|박물관|문화,예술/.test(path) ? '전시' : /공원|산책|명소|관광|숲|해변|강/.test(path) ? '산책' : '놀거리';
+}
+async function findMust() {
+  mustQ = ($('mustQ').value || '').trim(); if (!mustQ) return;
+  if (!(await kakaoReady())) return;
+  let d = await kwSearch(`${S.sgg} ${mustQ}`, S.center, 20000);
+  if (!d.length) d = await kwSearch(mustQ, S.center, 20000);
+  mustList = d.slice(0, 5); render();
+}
+function setMust(i) {
+  if (i === null) { mustList = null; mustQ = ''; return setCond('must', null); }
+  const x = mustList[i], slot = slotOf(x.category_name);
+  mustList = null;
+  setCond('must', { slot, cat: slot, est: estCost(slot, x.category_name), indoor: slot !== '산책', name: x.place_name, url: x.place_url, must: true,
+    why: `${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}`, lat: +x.y, lon: +x.x, park: null, sub: null });
 }
 function setCond(k, v) { S[k] = v; R = null; busy = false; buildId++; say = ''; render(); loadWeather(); }
 function toggleFood(f) { setCond('foods', S.foods.includes(f) ? S.foods.filter(x => x !== f) : S.foods.concat(f)); }
@@ -720,6 +752,10 @@ function render() {
   $('sido').innerHTML = Object.keys(REGIONS).map(a => `<option ${a === S.sido ? 'selected' : ''}>${a}</option>`).join('');
   $('sgg').innerHTML = REGIONS[S.sido].split(' ').map(a => `<option ${a === S.sgg ? 'selected' : ''}>${a}</option>`).join('');
   if (document.activeElement !== $('spot')) $('spot').value = S.spot;
+$('mustBox').innerHTML = S.must
+    ? `<div class="plan" style="margin:0;padding:10px 12px"><b>📌 ${S.must.name}</b> <button class="mini sub" style="float:right" onclick="setMust(null)">지우기</button><div class="small">${S.must.why}<br>이 곳을 넣고 나머지를 근처에서 짜 줄게요.</div></div>`
+    : `<div style="display:flex;gap:6px"><input id="mustQ" placeholder="가게·장소 이름 (비워도 돼요)" value="${mustQ.replace(/"/g, '&quot;')}" oninput="mustQ=this.value" onkeydown="if(event.key==='Enter')findMust()"><button class="mini sub" style="flex:none" onclick="findMust()">찾기</button></div>
+       ${mustList === null ? '' : mustList.length ? mustList.map((x, i) => `<div class="plan" style="margin:6px 0 0;padding:9px 12px;cursor:pointer" onclick="setMust(${i})"><b>${x.place_name}</b><div class="small">${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}</div></div>`).join('') : '<div class="small" style="margin-top:6px">못 찾았어요. 이름을 다르게 적어 볼래요?</div>'}`;
   $('where').textContent = locMsg || `📍 ${S.area} 근처 기준`;
   $('start').innerHTML = Array.from({ length: 13 }, (_, i) => i + 10).map(h => `<option value="${h}" ${h === S.start ? 'selected' : ''}>${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시</option>`).join('');
   $('hours').innerHTML = HOURS.map(h => `<option value="${h}" ${h === S.hours ? 'selected' : ''}>${h}시간</option>`).join('');
@@ -747,7 +783,7 @@ function render() {
         ${R.stops.map((s, i) => `
           ${i ? `<div class="leg">${legText(R.stops[i - 1], s)}</div>` : ''}
           <div class="stop"><div class="num">${i + 1}</div><div class="body">
-            ${s.at != null ? `<span class="tag" style="background:var(--peach);color:#fff">${hm(s.at)}</span>` : ''}<span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>${s.est != null ? `<span class="tag" style="background:#f3f0ea;color:var(--sub)">${won(s.est)}</span>` : ''}
+            ${s.at != null ? `<span class="tag" style="background:var(--peach);color:#fff">${hm(s.at)}</span>` : ''}${s.must ? '<span class="tag" style="background:var(--ink);color:#fff">📌 내가 고름</span>' : ''}<span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>${s.est != null ? `<span class="tag" style="background:#f3f0ea;color:var(--sub)">${won(s.est)}</span>` : ''}
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="sname">${s.name}</div><span style="display:flex;gap:4px;flex:none"><button class="mini sub" onclick="swapStop(${i})">바꾸기</button>${R.stops.length > 1 ? `<button class="mini sub" style="color:var(--sub)" onclick="removeStop(${i})">빼기</button>` : ''}</span></div>
             <div class="small">${s.why} · <a href="${s.url}" target="_blank" rel="noopener">지도</a></div>
             ${S.mode !== 'car' && s.sub ? `<div class="park">🚇 <b>${s.sub.name}</b>에서 걸어서 약 ${walkMin(s.sub.dist * 1.3)}분 · <a href="${s.sub.url}" target="_blank" rel="noopener">역 보기</a></div>` : ''}
