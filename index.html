@@ -66,7 +66,9 @@
   .field + .field { border-top: 1px solid var(--line); }
   .field > label { width: 56px; font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
-  select { border: 0; background: var(--peach-pale); border-radius: 12px; padding: 9px 12px; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
+  select, input { border: 0; background: var(--peach-pale); border-radius: 12px; padding: 9px 12px; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
+  input { width: 100%; outline: none; }
+  input::placeholder { color: #c9b5ab; font-weight: 500; }
   .weather { background: var(--sky); color: var(--sky-ink); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; margin-top: 12px; }
   .small { font-size: 12.5px; color: var(--sub); line-height: 1.5; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; background: var(--peach-pale); color: var(--peach-deep); border-radius: 7px; padding: 3px 7px; margin-right: 4px; }
@@ -136,7 +138,8 @@
 
   <h2>② 어떻게 만나?</h2>
   <div class="card">
-    <div class="field"><label>지역</label><select id="area"></select></div>
+    <div class="field"><label>지역</label><span class="chips"><select id="sido"></select><select id="sgg"></select></span></div>
+    <div class="field"><label>동네·역</label><span style="flex:1"><input id="spot" placeholder="예: 성수동, 홍대입구역 (비워도 돼요)"><div class="small" id="where" style="margin-top:5px"></div></span></div>
     <div class="field"><label>시간</label><span class="chips" id="times"></span></div>
     <div class="field"><label>이동</label><span class="chips" id="modes"></span></div>
     <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
@@ -160,9 +163,25 @@
 </div>
 
 <script>
-const AREAS = {
-  '성수': [37.544, 127.056], '연남': [37.562, 126.925], '잠실': [37.513, 127.100], '홍대': [37.5563, 126.9236],
-  '강남': [37.4979, 127.0276], '을지로': [37.5662, 126.9910], '이태원': [37.5345, 126.9946], '익선동': [37.5740, 126.9895],
+// 시·도 → 시·군·구. 좌표는 카카오에서 찾아오므로 이름만 둔다.
+const REGIONS = {
+  '서울': '강남구 강동구 강북구 강서구 관악구 광진구 구로구 금천구 노원구 도봉구 동대문구 동작구 마포구 서대문구 서초구 성동구 성북구 송파구 양천구 영등포구 용산구 은평구 종로구 중구 중랑구',
+  '경기': '가평군 고양시 과천시 광명시 광주시 구리시 군포시 김포시 남양주시 동두천시 부천시 성남시 수원시 시흥시 안산시 안성시 안양시 양주시 양평군 여주시 연천군 오산시 용인시 의왕시 의정부시 이천시 파주시 평택시 포천시 하남시 화성시',
+  '인천': '강화군 계양구 남동구 동구 미추홀구 부평구 서구 연수구 옹진군 중구',
+  '부산': '강서구 금정구 기장군 남구 동구 동래구 부산진구 북구 사상구 사하구 서구 수영구 연제구 영도구 중구 해운대구',
+  '대구': '군위군 남구 달서구 달성군 동구 북구 서구 수성구 중구',
+  '광주': '광산구 남구 동구 북구 서구',
+  '대전': '대덕구 동구 서구 유성구 중구',
+  '울산': '남구 동구 북구 울주군 중구',
+  '세종': '세종시',
+  '강원': '강릉시 고성군 동해시 삼척시 속초시 양구군 양양군 영월군 원주시 인제군 정선군 철원군 춘천시 태백시 평창군 홍천군 화천군 횡성군',
+  '충북': '괴산군 단양군 보은군 영동군 옥천군 음성군 제천시 증평군 진천군 청주시 충주시',
+  '충남': '계룡시 공주시 금산군 논산시 당진시 보령시 부여군 서산시 서천군 아산시 예산군 천안시 청양군 태안군 홍성군',
+  '전북': '고창군 군산시 김제시 남원시 무주군 부안군 순창군 완주군 익산시 임실군 장수군 전주시 정읍시 진안군',
+  '전남': '강진군 고흥군 곡성군 광양시 구례군 나주시 담양군 목포시 무안군 보성군 순천시 신안군 여수시 영광군 영암군 완도군 장성군 장흥군 진도군 함평군 해남군 화순군',
+  '경북': '경산시 경주시 고령군 구미시 김천시 문경시 봉화군 상주시 성주군 안동시 영덕군 영양군 영주시 영천시 예천군 울릉군 울진군 의성군 청도군 청송군 칠곡군 포항시',
+  '경남': '거제시 거창군 고성군 김해시 남해군 밀양시 사천시 산청군 양산시 의령군 진주시 창녕군 창원시 통영시 하동군 함안군 함양군 합천군',
+  '제주': '제주시 서귀포시',
 };
 const TIMES = { day: '☀️ 낮 데이트', night: '🌙 저녁 데이트' };
 const MODES = { walk: '🚶 도보·대중교통', car: '🚗 차량' };
@@ -172,10 +191,10 @@ const CODEKW = { '맛집': 'FD6', '브런치': 'FD6', '이자카야': 'FD6', '�
 const STAGES = [
   { exp: 0, label: '알' }, { exp: 30, label: '아기' }, { exp: 90, label: '어린이' }, { exp: 180, label: '다 큼' },
 ];
-const KEY = 'couple-pet-v3';
+const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', area: '성수', date: today(), time: 'day', mode: 'walk', cats: [], shoes: false, plans: [] });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), time: 'day', mode: 'walk', cats: [], shoes: false, plans: [] });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (S.date < today()) S.date = today();
 let R = null;            // 지금 보여주는 코스 { stops, me, you, random, notes }
@@ -195,7 +214,7 @@ const month = () => +S.date.slice(5, 7);
 const season = () => { const m = month(); return m >= 3 && m <= 5 ? '봄' : m >= 6 && m <= 8 ? '여름' : m >= 9 && m <= 11 ? '가을' : '겨울'; };
 
 // ── 날씨 ──
-const wKey = () => S.area + '|' + S.date;
+const wKey = () => S.center.join() + '|' + S.date;
 const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
 const isWet = c => (c >= 51 && c <= 67) || isSnow(c) || (c >= 80 && c <= 82) || c >= 95;
 const skyName = c => isSnow(c) ? '눈' : c >= 95 ? '뇌우' : isWet(c) ? '비' : c >= 45 ? '안개' : c >= 1 ? '구름' : '맑음';
@@ -204,7 +223,7 @@ async function loadWeather() {
   const k = wKey();
   if (W[k]) return;
   W[k] = { state: 'loading' };
-  const [lat, lon] = AREAS[S.area], d = S.date;
+  const [lat, lon] = S.center, d = S.date;
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,precipitation_probability_max,temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul&start_date=${d}&end_date=${d}`);
     const j = await r.json(), D = j.daily;
@@ -256,6 +275,33 @@ function nearestParking(s) {
   }, { location: new kakao.maps.LatLng(s.lat, s.lon), radius: 700, sort: kakao.maps.services.SortBy.DISTANCE }));
 }
 
+// ── 지역 정하기: 시·도 / 시·군·구 / (선택) 동네·역 → 좌표 ──
+let locMsg = '';
+const kwAny = q => new Promise(res => svc.keywordSearch(q, (d, st) => res(st === kakao.maps.services.Status.OK && d.length ? d[0] : null)));
+const geocode = q => new Promise(res => new kakao.maps.services.Geocoder().addressSearch(q, (d, st) => res(st === kakao.maps.services.Status.OK && d.length ? [+d[0].y, +d[0].x] : null)));
+async function locate() {
+  R = null; busy = false; say = '';
+  const my = ++buildId;
+  locMsg = '위치 찾는 중…'; render();
+  if (!(await kakaoReady())) { locMsg = '지도를 못 불러와서 위치를 못 바꿨어요.'; return render(); }
+  const base = S.sgg === '세종시' ? '세종특별자치시' : `${S.sido} ${S.sgg}`;
+  let c = null, label = S.sgg, msg = '';
+  if (S.spot) {
+    const d = await kwAny(`${base} ${S.spot}`);
+    if (d) { c = [+d.y, +d.x]; label = S.spot; msg = `📍 ${d.place_name} 근처 기준`; }
+    else msg = `"${S.spot}"은(는) 못 찾아서 ${S.sgg} 중심 기준으로 할게요.`;
+  }
+  if (!c) {
+    c = await geocode(base);
+    if (!c) { const d = await kwAny(base); if (d) c = [+d.y, +d.x]; }
+    if (!msg) msg = `📍 ${base} 중심 기준`;
+  }
+  if (my !== buildId) return;
+  if (!c) { locMsg = '위치를 못 찾았어요. 다른 곳을 골라 주세요.'; return render(); }
+  S.center = c; S.area = label; locMsg = msg;
+  render(); loadWeather();
+}
+
 // ── 코스 짜기 ──
 // 순서 칸(slot)마다 쓸 검색어. '디저트'는 화면에는 카페로 보인다.
 function kwFor(slot, c) {
@@ -287,7 +333,7 @@ function slotsFor(c, random) {
 async function findStop(slot, center, first, exclude, c) {
   const car = S.mode === 'car', been = new Set(S.plans.flatMap(p => p.stops.map(s => s.name)));
   for (const k of shuffle(kwFor(slot, c))) {
-    const tries = first ? [[`${S.area} ${k}`, car ? 3000 : 1500]] : [[k, car ? 2500 : 700], [k, car ? 5000 : 1500]];
+    const tries = first ? [[`${S.area} ${k}`, car ? 3000 : 1500], [k, car ? 3000 : 1500], [k, 8000]] : [[k, car ? 2500 : 700], [k, car ? 5000 : 1500]];
     for (const [q, r] of tries) {
       let d = (await kwSearch(q, center, r, CODEKW[k])).filter(x => !exclude.has(x.place_name));
       if (slot === '맛집') d = d.filter(x => !/제과|베이커리|간식|카페|도시락|패스트푸드/.test(x.category_name));   // 밥이 되는 곳만
@@ -307,7 +353,7 @@ async function buildCourse(random) {
   const c = conditions();
   R = null; busy = true; say = `${md(S.date)} 코스, 찾아볼게!`; render();
   const stops = [], names = new Set();
-  let center = AREAS[S.area];
+  let center = S.center;
   const { slots, dropped } = slotsFor(c, random);
   for (const slot of slots) {
     const s = await findStop(slot, center, !stops.length, names, c);
@@ -324,7 +370,7 @@ async function buildCourse(random) {
 async function swapStop(i) {
   if (!R || busy) return;
   const my = buildId, cur = R.stops[i];
-  const center = i ? [R.stops[i - 1].lat, R.stops[i - 1].lon] : AREAS[S.area];
+  const center = i ? [R.stops[i - 1].lat, R.stops[i - 1].lon] : S.center;
   const s = await findStop(cur.slot, center, i === 0, new Set(R.stops.map(x => x.name)), R.cond);
   if (my !== buildId || !R || !s) return;
   if (S.mode === 'car') s.park = await nearestParking(s);
@@ -449,7 +495,10 @@ function render() {
   $('weather').textContent = weatherText();
 
   // 조건
-  $('area').innerHTML = Object.keys(AREAS).map(a => `<option ${a === S.area ? 'selected' : ''}>${a}</option>`).join('');
+  $('sido').innerHTML = Object.keys(REGIONS).map(a => `<option ${a === S.sido ? 'selected' : ''}>${a}</option>`).join('');
+  $('sgg').innerHTML = REGIONS[S.sido].split(' ').map(a => `<option ${a === S.sgg ? 'selected' : ''}>${a}</option>`).join('');
+  if (document.activeElement !== $('spot')) $('spot').value = S.spot;
+  $('where').textContent = locMsg || `📍 ${S.area} 근처 기준`;
   $('times').innerHTML = Object.keys(TIMES).map(k => `<button class="chip ${S.time === k ? 'on' : ''}" onclick="setCond('time','${k}')">${TIMES[k]}</button>`).join('');
   $('modes').innerHTML = Object.keys(MODES).map(k => `<button class="chip ${S.mode === k ? 'on' : ''}" onclick="setCond('mode','${k}')">${MODES[k]}</button>`).join('');
   $('cats').innerHTML = WANTS.map(c => `<button class="chip ${S.cats.includes(c) ? 'on' : ''}" onclick="toggleCat('${c}')">${c}</button>`).join('');
@@ -497,7 +546,10 @@ function render() {
   save();
 }
 
-$('area').onchange = e => setCond('area', e.target.value);
+$('sido').onchange = e => { S.sido = e.target.value; S.sgg = REGIONS[S.sido].split(' ')[0]; S.spot = ''; locate(); };
+$('sgg').onchange = e => { S.sgg = e.target.value; S.spot = ''; locate(); };
+$('spot').onchange = e => { S.spot = e.target.value.trim().slice(0, 20); locate(); };
+$('spot').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('shoes').onclick = () => setCond('shoes', !S.shoes);
 $('rec').onclick = () => { if (!busy) buildCourse(false); };
 $('rand').onclick = () => { if (!busy) buildCourse(true); };
