@@ -2,9 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>커플앱 시제품</title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="몽글이">
+<link rel="apple-touch-icon" href="img/3.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=522d3393120466a7901b5d9a03939ce8&libraries=services&autoload=false"></script>
 <style>
@@ -16,7 +22,7 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: Pretendard, "Malgun Gothic", sans-serif; background: var(--bg); color: var(--ink); letter-spacing: -.01em; }
-  .app { max-width: 430px; margin: 0 auto; min-height: 100vh; padding: 18px 18px 48px; }
+  .app { max-width: 430px; margin: 0 auto; min-height: 100vh; padding: 18px 18px calc(96px + env(safe-area-inset-bottom)); }
   a { color: var(--peach-deep); }
 
   .top { display: flex; justify-content: space-between; align-items: center; }
@@ -69,7 +75,7 @@
   select, input { border: 0; background: var(--peach-pale); border-radius: 12px; padding: 9px 12px; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
   input { width: 100%; outline: none; }
   input::placeholder { color: #c9b5ab; font-weight: 500; }
-  .weather { background: var(--sky); color: var(--sky-ink); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; margin-top: 12px; }
+  .weather { background: var(--sky); color: var(--sky-ink); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; margin-top: 2px; }
   .small { font-size: 12.5px; color: var(--sub); line-height: 1.5; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; background: var(--peach-pale); color: var(--peach-deep); border-radius: 7px; padding: 3px 7px; margin-right: 4px; }
 
@@ -100,69 +106,100 @@
   .plan .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
   .plan ol { margin: 0; padding-left: 20px; font-weight: 700; line-height: 1.7; }
   .plan a { color: inherit; text-decoration: none; }
+  .tab { display: none; } .tab.on { display: block; animation: fade .2s ease; }
+  @keyframes fade { from { opacity: 0; } }
+  .pagetitle { font-size: 22px; font-weight: 800; padding-top: 4px; }
+  .tabbar { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 430px; display: flex; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
+  .tabbar button { flex: 1; background: none; padding: 6px 0 4px; font-size: 11.5px; font-weight: 700; color: #c4b0a6; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+  .tabbar button span { font-size: 22px; filter: grayscale(1) opacity(.55); transition: filter .15s, transform .15s; }
+  .tabbar button.on { color: var(--peach-deep); }
+  .tabbar button.on span { filter: none; transform: translateY(-2px) scale(1.1); }
+  .tabbar .dot { position: absolute; top: 4px; left: 50%; margin-left: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--peach-deep); }
+  .strip { display: flex; gap: 6px; overflow-x: auto; padding: 2px 18px 10px; margin: 0 -18px; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip button { flex: none; width: 50px; padding: 8px 0 9px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); color: var(--ink); font-size: 17px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; }
+  .strip button small { font-size: 11px; font-weight: 600; color: var(--sub); }
+  .strip button.on { background: var(--peach); color: #fff; } .strip button.on small { color: #fff; }
+  .strip button.has:after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--peach-deep); } .strip button.on.has:after { background: #fff; }
+  .strip .more { width: auto; padding: 0 14px; font-size: 13px; justify-content: center; color: var(--peach-deep); }
+  .petsay { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
+  .petsay img, .petsay .face { flex: none; width: 44px; height: 44px; object-fit: contain; font-size: 30px; line-height: 44px; text-align: center; }
+  .petsay div:last-child { background: var(--card); border-radius: 4px 18px 18px 18px; padding: 10px 14px; font-size: 14px; line-height: 1.5; box-shadow: var(--shadow); }
+  .petsay b { color: var(--peach-deep); }
+  .dday { display: inline-block; background: var(--peach); color: #fff; font-weight: 800; font-size: 13px; border-radius: 9px; padding: 3px 9px; margin-right: 6px; }
   .note { margin-top: 28px; font-size: 12px; color: var(--sub); line-height: 1.6; }
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="top">
-    <div class="name" id="nameBtn">우리 <span id="petName"></span><small>✎</small></div>
-    <span class="streak" id="streak"></span>
-  </div>
-
-  <div class="hero">
-    <div class="bubble" id="bubble"></div>
-    <div class="stagebox" id="stagebox">
-      <div class="glow"></div>
-      <div class="pet" id="pet"></div>
+  <section class="tab" id="tab-home">
+    <div class="top">
+      <div class="name" id="nameBtn">우리 <span id="petName"></span><small>✎</small></div>
+      <span class="streak" id="streak"></span>
     </div>
-  </div>
-
-  <div class="grow">
-    <div class="growtop"><span id="lv"></span><span id="next"></span></div>
-    <div class="bar"><i id="barFill"></i></div>
-    <div class="row">
-      <button id="feedMe" class="btn small"></button>
-      <button id="feedYou" class="btn small sub"></button>
+    <div class="hero">
+      <div class="bubble" id="bubble"></div>
+      <div class="stagebox" id="stagebox">
+        <div class="glow"></div>
+        <div class="pet" id="pet"></div>
+      </div>
     </div>
-  </div>
-
-  <h2>① 언제 만나?<small>날짜를 누르면 그날 기준으로 코스를 짜요</small></h2>
-  <div class="card">
-    <div class="calhead">
-      <button class="mini sub" id="prevM">‹</button><span id="calTitle"></span><button class="mini sub" id="nextM">›</button>
+    <div class="grow">
+      <div class="growtop"><span id="lv"></span><span id="next"></span></div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="row">
+        <button id="feedMe" class="btn small"></button>
+        <button id="feedYou" class="btn small sub"></button>
+      </div>
     </div>
-    <div class="cal" id="cal"></div>
+    <h2>다음 데이트</h2>
+    <div id="nextDate"></div>
+    <div class="note">
+      시제품 안내 — 장소·주차장·지하철역은 카카오 지도의 실제 정보, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다.
+      영업시간과 주차 요금은 카카오가 주지 않아 "지도"에서 확인해야 합니다. 이동 시간은 직선거리로 어림한 값입니다.<br>
+      "상대" 버튼은 한 기기에서 둘의 행동을 흉내 냅니다.
+      <a href="#" id="reset">처음부터</a>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-course">
+    <div class="pagetitle">데이트 코스</div>
+    <h2 style="margin-top:14px">언제 만나?</h2>
+    <div class="strip" id="strip"></div>
     <div class="weather" id="weather"></div>
-  </div>
-
-  <h2>② 어떻게 만나?</h2>
-  <div class="card">
-    <div class="field"><label>지역</label><span class="chips"><select id="sido"></select><select id="sgg"></select></span></div>
-    <div class="field"><label>동네·역</label><span style="flex:1"><input id="spot" placeholder="예: 성수동, 홍대입구역 (비워도 돼요)"><div class="small" id="where" style="margin-top:5px"></div></span></div>
-    <div class="field"><label>시간</label><span class="chips" id="times"></span></div>
-    <div class="field"><label>이동</label><span class="chips" id="modes"></span></div>
-    <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
-    <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
-    <div class="field"><label>특별한 날</label><span class="chips"><button class="chip" id="special">기념일이야</button></span></div>
-    <div class="field"><label>신발</label><span class="chips"><button class="chip" id="shoes">구두 신었어</button></span></div>
-    <div class="row" style="margin-top:12px">
-      <button id="rec" class="btn">코스 짜줘</button>
-      <button id="rand" class="btn sub">🎲 랜덤 코스</button>
+    <h2>어떻게 만나?</h2>
+    <div class="card">
+      <div class="field"><label>지역</label><span class="chips"><select id="sido"></select><select id="sgg"></select></span></div>
+      <div class="field"><label>동네·역</label><span style="flex:1"><input id="spot" placeholder="예: 성수동, 홍대입구역 (비워도 돼요)"><div class="small" id="where" style="margin-top:5px"></div></span></div>
+      <div class="field"><label>시간</label><span class="chips" id="times"></span></div>
+      <div class="field"><label>이동</label><span class="chips" id="modes"></span></div>
+      <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
+      <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
+      <div class="field"><label>특별한 날</label><span class="chips"><button class="chip" id="special">기념일이야</button></span></div>
+      <div class="field"><label>신발</label><span class="chips"><button class="chip" id="shoes">구두 신었어</button></span></div>
+      <div class="row" style="margin-top:12px">
+        <button id="rec" class="btn">코스 짜줘</button>
+        <button id="rand" class="btn sub">🎲 랜덤 코스</button>
+      </div>
     </div>
-  </div>
-  <div id="courseCard"></div>
+    <div id="petSay"></div>
+    <div id="courseCard"></div>
+  </section>
 
-  <h2>잡힌 데이트</h2>
-  <div id="plans"></div>
-
-  <div class="note">
-    시제품 안내 — 장소·주차장은 카카오 지도의 실제 정보, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다.
-    영업시간과 주차 요금은 카카오가 주지 않아 "지도"에서 확인해야 합니다. 이동 시간은 직선거리로 어림한 값입니다.<br>
-    "상대" 버튼은 한 기기에서 둘의 행동을 흉내 냅니다.
-    <a href="#" id="reset">처음부터</a>
-  </div>
+  <section class="tab" id="tab-cal">
+    <div class="pagetitle">우리 달력</div>
+    <div class="card" style="margin-top:14px">
+      <div class="calhead">
+        <button class="mini sub" id="prevM">‹</button><span id="calTitle"></span><button class="mini sub" id="nextM">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div id="dayInfo"></div>
+    </div>
+    <h2>잡힌 데이트</h2>
+    <div id="plans"></div>
+  </section>
 </div>
+<nav class="tabbar" id="tabbar"></nav>
 
 <script>
 // 시·도 → 시·군·구. 좌표는 카카오에서 찾아오므로 이름만 둔다.
@@ -207,6 +244,9 @@ let say = '';
 let busy = false, buildId = 0;
 let cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 };
 let shownLv = -1;
+let tab = 'home';
+function go(t) { tab = t; render(); window.scrollTo(0, 0); }
+function planFor(d) { cal = { y: +d.slice(0, 4), m: +d.slice(5, 7) - 1 }; if (d !== S.date) setCond('date', d); go('course'); }
 const W = {};            // 날씨 캐시: '지역|날짜'
 const $ = id => document.getElementById(id);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -417,7 +457,7 @@ function pick(who) {
                    stops: R.stops.map(s => ({ name: s.name, url: s.url, cat: s.cat, park: s.park ? s.park.name : '' })) });
     S.exp += 10;
     say = `${md(S.date)} 데이트,<br>달력에 적어놨어!`;
-    R = null; hearts(5);
+    R = null; go('home'); hearts(5);
   }
   render();
 }
@@ -437,7 +477,7 @@ function feed(who) {
 function setCond(k, v) { S[k] = v; R = null; busy = false; buildId++; say = ''; render(); loadWeather(); }
 function toggleFood(f) { setCond('foods', S.foods.includes(f) ? S.foods.filter(x => x !== f) : S.foods.concat(f)); }
 function toggleCat(c) { setCond('cats', S.cats.includes(c) ? S.cats.filter(x => x !== c) : S.cats.concat(c)); }
-function planDone(id) { const p = S.plans.find(x => x.id === id); if (p && !p.done) { p.done = true; S.exp += 30; say = '다녀왔구나! 나 좀 큰 것 같아.'; R = null; hearts(6); render(); } }
+function planDone(id) { const p = S.plans.find(x => x.id === id); if (p && !p.done) { p.done = true; S.exp += 30; say = '다녀왔구나! 나 좀 큰 것 같아.'; R = null; go('home'); hearts(6); } }
 function planDel(id) { S.plans = S.plans.filter(x => x.id !== id); render(); }
 function moveMonth(n) { const d = new Date(cal.y, cal.m + n, 1); cal = { y: d.getFullYear(), m: d.getMonth() }; render(); }
 function pickDay(d) { if (d >= today()) setCond('date', d); }
@@ -502,8 +542,12 @@ function legText(a, b) {
   const far = m > 1000 && st(a) && st(b) && st(a) !== st(b) ? `<br>🚇 멀면 지하철로: ${a.sub.name} → ${b.sub.name}` : '';
   return `🚶 <b>${a.name}</b>에서 걸어서 약 ${walkMin(m)}분 (${dist})${far}`;
 }
+const sayBox = html => `<div class="petsay"><img src="img/${level()}.png" alt="" onerror="this.outerHTML='<div class=face>🍡</div>'"><div>${html}</div></div>`;
 function render() {
   const lv = level(), cur = STAGES[lv], nxt = STAGES[lv + 1], t = today();
+  for (const k of ['home', 'course', 'cal']) $('tab-' + k).className = 'tab' + (tab === k ? ' on' : '');
+  $('tabbar').innerHTML = [['home', '🏠', '홈'], ['course', '🗺️', '코스'], ['cal', '📅', '달력']]
+    .map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span>${i}</span>${n}${k === 'course' && R && tab !== 'course' ? '<i class="dot"></i>' : ''}</button>`).join('');
   $('petName').textContent = S.name;
   $('streak').textContent = `🔥 ${S.streak}일 연속`;
   if (lv !== shownLv) {
@@ -530,6 +574,14 @@ function render() {
   }
   $('cal').innerHTML = h;
   $('weather').textContent = weatherText();
+  const dayPlans = S.plans.filter(p => p.date === S.date).length;
+  $('dayInfo').innerHTML = `<div class="row" style="margin-top:12px;align-items:center"><span class="small" style="flex:1"><b style="color:var(--ink);font-size:14px">${md(S.date)}(${dow(S.date)})</b>${dayPlans ? ' · 데이트 ' + dayPlans + '개 잡힘' : ' · 아직 약속 없음'}</span><button class="btn small" style="flex:none;padding:10px 14px" onclick="go('course')">이 날 코스 짜기</button></div>`;
+  // 날짜 띠: 오늘부터 14일 (예보가 나오는 범위)
+  const strip = [];
+  for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() + i); strip.push(fmt(d)); }
+  if (!strip.includes(S.date)) strip.push(S.date);
+  $('strip').innerHTML = strip.map(ds => `<button class="${ds === S.date ? 'on' : ''}${has.has(ds) ? ' has' : ''}" onclick="pickDay('${ds}')"><small>${ds === t ? '오늘' : dow(ds)}</small>${+ds.slice(8)}</button>`).join('')
+    + `<button class="more" onclick="go('cal')">달력 ›</button>`;
 
   // 조건
   $('sido').innerHTML = Object.keys(REGIONS).map(a => `<option ${a === S.sido ? 'selected' : ''}>${a}</option>`).join('');
@@ -549,7 +601,8 @@ function render() {
   // 말풍선 + 코스 카드
   if (R) {
     const notes = R.notes.concat(S.mode === 'car' ? ['주차장도 찾아놨어'] : []);
-    $('bubble').innerHTML = `<b>${md(S.date)}</b> 코스 짜봤어!${notes.length ? '<br>' + notes.join('. ') + '.' : ''}`;
+    $('bubble').innerHTML = `<b>${md(S.date)}</b> 코스 짜놨어!<br>코스 탭에서 둘 다 골라줘.`;
+    $('petSay').innerHTML = sayBox(`<b>${md(S.date)}</b> 코스 짜봤어!${notes.length ? '<br>' + notes.join('. ') + '.' : ''}`);
     $('courseCard').innerHTML = `
       <div class="card course">
         ${R.random ? '<span class="tag">🎲 랜덤</span>' : ''}${R.cond.special ? '<span class="tag">🎉 기념일</span>' : ''}<span class="tag">${S.area}</span><span class="tag">${S.time === 'day' ? '낮' : '저녁'}</span><span class="tag">${S.mode === 'car' ? '차량' : '도보'}</span>
@@ -572,9 +625,23 @@ function render() {
         <div class="small" style="margin-top:10px;text-align:center">둘 다 좋다고 하면 ${md(S.date)} 달력에 들어가요. 한 명이라도 별로면 새로 짜요.</div>
       </div>`;
   } else {
-    $('bubble').innerHTML = say || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : '언제 만날 거야?<br>날짜를 골라주면 그날 코스를 짜줄게!');
+    $('bubble').innerHTML = say || (lv === 0 ? '… (알이 꿈틀거려요)<br>데이트 약속을 잡으면 깨어나요.' : '언제 만날 거야?<br>코스 탭에서 날짜를 골라줘!');
+    $('petSay').innerHTML = say && (busy || /코스|지도/.test(say)) ? sayBox(say) : '';
     $('courseCard').innerHTML = '';
   }
+
+  // 홈: 다음 데이트
+  const up = S.plans.filter(p => !p.done && p.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const dd = up ? Math.round((new Date(up.date + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5) : 0;
+  $('nextDate').innerHTML = up ? `
+    <div class="plan" onclick="go('cal')" style="cursor:pointer;margin-top:0">
+      <div class="head"><span><span class="dday">${dd ? 'D-' + dd : '오늘!'}</span><span class="small">${md(up.date)}(${dow(up.date)}) ${up.time === 'day' ? '낮' : '저녁'} · ${up.area}</span></span></div>
+      <div style="font-weight:700;line-height:1.6">${up.stops.map(x => x.name).join(' → ')}</div>
+    </div>` : `
+    <div class="plan" style="margin-top:0;text-align:center;padding:16px">
+      <div class="small" style="margin-bottom:10px">아직 잡힌 데이트가 없어요</div>
+      <div class="row"><button class="btn" onclick="go('course')">데이트 코스 짜러 가기</button></div>
+    </div>`;
 
   // 잡힌 데이트
   const list = S.plans.slice().sort((a, b) => a.date.localeCompare(b.date));

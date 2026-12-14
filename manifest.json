@@ -1,0 +1,10 @@
+{
+  "name": "커플앱 시제품",
+  "short_name": "몽글이",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7f1",
+  "theme_color": "#fff7f1",
+  "icons": [{ "src": "img/3.png", "sizes": "1254x1254", "type": "image/png", "purpose": "any" }]
+}
