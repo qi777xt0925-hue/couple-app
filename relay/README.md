@@ -42,3 +42,8 @@
    ```
    match /users/{u} { allow read, write: if request.auth != null && request.auth.uid == u; }
    ```
+
+## 로그인 현황 (2026-12-14)
+
+지금은 **구글 로그인**을 쓴다 (`index.html` 의 `PROV = 'google.com'`). Firebase 무료 요금제에서 카카오(OIDC)는 하루 2명까지만 되기 때문이다.
+카카오로 바꾸려면 Blaze 로 올린 뒤 위 절차를 마치고 `PROV = 'oidc.kakao'` 로 고친다. 카카오 콘솔의 로그인·OpenID Connect 는 이미 켜 두었다.

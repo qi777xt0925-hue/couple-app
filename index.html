@@ -1035,9 +1035,9 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     </div>`;
 
   $('acct').innerHTML = !KAKAO_READY && !kakaoOn ? '' : kakaoOn
-    ? '<div class="plan"><b>🔐 카카오 계정으로 보관 중</b><div class="small" style="margin-top:4px">다른 브라우저나 새 폰에서도 카카오로 로그인하면 편지와 달력이 그대로 나와요.</div></div>'
-    : `<div class="plan"><div class="small" style="margin-bottom:10px">지금은 <b>이 브라우저에서만</b> 기록이 보여요. 카카오로 로그인해 두면 폰을 바꾸거나 다른 브라우저로 열어도 그대로예요. ${acctMsg}</div>
-        <div class="row"><button class="btn small" style="background:#FEE500;color:#191600;box-shadow:0 4px 0 #d9c400" onclick="kakaoLogin()">카카오로 로그인</button></div></div>`;
+    ? '<div class="plan"><b>🔐 구글 계정으로 보관 중</b><div class="small" style="margin-top:4px">다른 브라우저나 새 폰에서도 구글로 로그인하면 편지와 달력이 그대로 나와요.</div></div>'
+    : `<div class="plan"><div class="small" style="margin-bottom:10px">지금은 <b>이 브라우저에서만</b> 기록이 보여요. 구글로 로그인해 두면 폰을 바꾸거나 다른 브라우저로 열어도 그대로예요. ${acctMsg}</div>
+        <div class="row"><button class="btn small" style="background:#fff;color:#333;border:1px solid #ddd;box-shadow:0 4px 0 #ddd" onclick="kakaoLogin()">구글로 로그인</button></div></div>`;
 
   // 잡힌 데이트
   const list = S.plans.slice().sort((a, b) => a.date.localeCompare(b.date));
@@ -1108,7 +1108,7 @@ async function fbReady() {
     // 이미 로그인돼 있으면(카카오로 이어 둔 계정 포함) 그 계정을 쓰고, 없을 때만 이름 없는 계정을 만든다
     const cur = await new Promise(res => { const off = firebase.auth().onAuthStateChanged(u => { off(); res(u); }); });
     const user = cur || (await firebase.auth().signInAnonymously()).user;
-    uid = user.uid; kakaoOn = user.providerData.some(p => p.providerId === 'oidc.kakao');
+    uid = user.uid; kakaoOn = user.providerData.some(p => p.providerId === PROV);
     db = firebase.firestore();
     return true;
   } catch (e) { console.warn(e); return false; }
@@ -1169,13 +1169,13 @@ function startSync() {
 function stopSync(keep) { if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
 // ── 카카오 로그인: 지금 계정에 카카오를 이어 붙인다. 다른 브라우저·새 폰에서 로그인하면 같은 계정으로 돌아온다 ──
 // 준비물(콘솔 설정)은 relay/README.md 아래 "카카오 로그인" 참고. 설정 전에는 '아직 켜지지 않았어요'로 안내한다.
-const KAKAO_READY = false;                             // 콘솔 설정(relay/README.md)을 마치면 true 로. 그 전에는 버튼을 숨긴다
+const KAKAO_READY = true;                              // 로그인 버튼을 보일지
+const PROV = 'google.com';                             // 카카오는 'oidc.kakao' (Firebase 유료 요금제에서만 인원 제한 없이 됨 → relay/README.md)
 let kakaoOn = false, acctMsg = '';
 const saveProfile = () => { if (db && uid) db.collection('users').doc(uid).set({ couple: S.couple || '', at: Date.now() }).catch(() => {}); };
 async function kakaoLogin() {
-  acctMsg = '카카오로 이동하는 중…'; render();
-  if (!(await fbReady())) { acctMsg = '서버에 연결하지 못했어요.'; return render(); }
-  const prov = new firebase.auth.OAuthProvider('oidc.kakao');
+  if (!db || !uid) { acctMsg = '서버에 연결하는 중이에요. 잠시 뒤 다시 눌러 주세요.'; fbReady(); return render(); }   // 누른 직후 바로 창을 열어야 폰에서 안 막힌다
+  const prov = PROV === 'google.com' ? new firebase.auth.GoogleAuthProvider() : new firebase.auth.OAuthProvider(PROV);
   try {
     await firebase.auth().currentUser.linkWithPopup(prov);       // 처음: 지금 쓰던 계정에 카카오를 붙인다 (기록 그대로)
     kakaoOn = true; acctMsg = ''; saveProfile();
@@ -1190,7 +1190,7 @@ async function kakaoLogin() {
       } catch (e2) { console.warn(e2); acctMsg = '로그인하지 못했어요. 다시 시도해 주세요.'; }
     } else {
       console.warn(e);
-      acctMsg = e.code === 'auth/operation-not-allowed' ? '카카오 로그인이 아직 켜지지 않았어요.' : /popup/.test(e.code || '') ? '로그인 창이 닫혔어요. 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 시도해 주세요.';
+      acctMsg = e.code === 'auth/operation-not-allowed' ? '로그인이 아직 켜지지 않았어요.' : /popup/.test(e.code || '') ? '로그인 창이 닫혔어요. 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 시도해 주세요.';
     }
   }
   render();
@@ -1256,7 +1256,7 @@ function afterIntro(here) {                            // 초대 링크로 들�
   joinCouple(code);
 }
 (async () => {
-  if (S.couple) { if (await fbReady()) startSync(); else { linkMsg = '서버에 연결하지 못했어요.'; render(); } }
+  { const ok = await fbReady(); if (S.couple) { if (ok) startSync(); else { linkMsg = '서버에 연결하지 못했어요.'; render(); } } else if (ok) render(); }
   if (!S.introSeen) showIntro(0); else afterIntro();
 })();
 </script>
