@@ -12,6 +12,9 @@
 <link rel="apple-touch-icon" href="img/3.png">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=522d3393120466a7901b5d9a03939ce8&libraries=services&autoload=false"></script>
 <style>
   :root {
@@ -154,10 +157,12 @@
     </div>
     <h2>다음 데이트</h2>
     <div id="nextDate"></div>
+    <h2>둘이 연결</h2>
+    <div id="link"></div>
     <div class="note">
       시제품 안내 — 장소·주차장·지하철역은 카카오 지도의 실제 정보, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다.
       영업시간과 주차 요금은 카카오가 주지 않아 "지도"에서 확인해야 합니다. 이동 시간은 직선거리로 어림한 값입니다.<br>
-      "상대" 버튼은 한 기기에서 둘의 행동을 흉내 냅니다.
+      둘이 연결하기 전에는 "상대" 버튼으로 한 기기에서 둘의 행동을 흉내 낼 수 있습니다.
       <a href="#" id="reset">처음부터</a>
     </div>
   </section>
@@ -235,7 +240,7 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), time: 'day', mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [] });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), time: 'day', mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [], couple: '' });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
 if (S.date < today()) S.date = today();
@@ -249,7 +254,7 @@ function go(t) { tab = t; render(); window.scrollTo(0, 0); }
 function planFor(d) { cal = { y: +d.slice(0, 4), m: +d.slice(5, 7) - 1 }; if (d !== S.date) setCond('date', d); go('course'); }
 const W = {};            // 날씨 캐시: '지역|날짜'
 const $ = id => document.getElementById(id);
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); schedulePush(); };
 const level = () => STAGES.reduce((lv, s, i) => S.exp >= s.exp ? i : lv, 0);
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
@@ -450,7 +455,7 @@ async function swapStop(i) {
   render();
 }
 function pick(who) {
-  if (!R) return;
+  if (!R || (who === 'you' && linked())) return;
   R[who] = true;
   if (R.me && R.you) {                                                     // 둘 다 골라야 달력에 들어간다
     S.plans.push({ id: Date.now(), date: S.date, time: S.time, area: S.area, mode: S.mode, done: false,
@@ -464,6 +469,7 @@ function pick(who) {
 function reject() { if (R && !busy) buildCourse(R.random); }   // 누구든 거절하면 새 코스
 function feed(who) {
   const t = today();
+  if (who === 'you' && linked()) return;
   if (S[who] === t) return;
   S[who] = t; hearts(2); squish();
   if (S.me === t && S.you === t && S.lastBoth !== t) {
@@ -561,7 +567,7 @@ function render() {
   $('feedMe').className = 'btn small' + (S.me === t ? ' done' : '');
   $('feedMe').textContent = S.me === t ? '나 ✓ 쓰다듬었어' : '🤍 내가 쓰다듬기';
   $('feedYou').className = 'btn small ' + (S.you === t ? 'done' : 'sub');
-  $('feedYou').textContent = S.you === t ? '상대 ✓ 쓰다듬었어' : '🤍 상대가 쓰다듬기';
+  $('feedYou').textContent = S.you === t ? '상대 ✓ 쓰다듬었어' : linked() ? '상대는 아직이야' : '🤍 상대가 쓰다듬기';
 
   // 달력
   $('calTitle').textContent = `${cal.y}년 ${cal.m + 1}월`;
@@ -619,7 +625,7 @@ function render() {
         ${R.flower ? `<div class="park" style="margin-top:14px;background:#fff0f3;color:#b0506a">💐 기념일이니까 꽃 어때? <b>${R.flower.name}</b> · 첫 장소에서 ${R.flower.dist}m · <a style="color:#b0506a" href="${R.flower.url}" target="_blank" rel="noopener">지도</a></div>` : ''}
         <div class="row">
           <button class="btn ${R.me ? 'done' : ''}" onclick="pick('me')">${R.me ? '나 ✓ 좋아' : '나는 이 코스 좋아'}</button>
-          <button class="btn ${R.you ? 'done' : 'sub'}" onclick="pick('you')">${R.you ? '상대 ✓ 좋대' : '상대도 좋대'}</button>
+          <button class="btn ${R.you ? 'done' : 'sub'}" onclick="pick('you')">${R.you ? '상대 ✓ 좋대' : linked() ? '상대 답 기다리는 중' : '상대도 좋대'}</button>
         </div>
         <div class="row" style="margin-top:8px"><button class="btn small sub" onclick="reject()">🙅 이 코스는 별로야 · 다른 코스 보기</button></div>
         <div class="small" style="margin-top:10px;text-align:center">둘 다 좋다고 하면 ${md(S.date)} 달력에 들어가요. 한 명이라도 별로면 새로 짜요.</div>
@@ -641,6 +647,20 @@ function render() {
     <div class="plan" style="margin-top:0;text-align:center;padding:16px">
       <div class="small" style="margin-bottom:10px">아직 잡힌 데이트가 없어요</div>
       <div class="row"><button class="btn" onclick="go('course')">데이트 코스 짜러 가기</button></div>
+    </div>`;
+
+  // 홈: 둘이 연결
+  $('link').innerHTML = !S.couple ? `
+    <div class="plan" style="margin-top:0">
+      <div class="small" style="margin-bottom:10px">각자 폰에서 같은 ${S.name}와 달력을 보려면 연결하세요. ${linkMsg}</div>
+      <div class="row"><button class="btn small" onclick="createCouple()">초대 코드 만들기</button><button class="btn small sub" onclick="joinCouple()">코드 입력하기</button></div>
+    </div>` : linked() ? `
+    <div class="plan" style="margin-top:0"><div class="head" style="margin:0"><span>💞 <b>연결됨</b> <span class="small">코드 ${S.couple}</span></span><button class="mini sub" onclick="unlinkCouple()">연결 끊기</button></div></div>` : `
+    <div class="plan" style="margin-top:0">
+      <div class="small">초대 코드</div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:.18em;margin:2px 0 8px">${S.couple}</div>
+      <div class="small" style="margin-bottom:10px">상대가 이 코드를 입력하면 연결돼요. ${linkMsg}</div>
+      <div class="row"><button class="btn small" onclick="shareCode()">초대 링크 보내기</button><button class="btn small sub" onclick="unlinkCouple()">취소</button></div>
     </div>`;
 
   // 잡힌 데이트
@@ -669,9 +689,116 @@ $('prevM').onclick = () => moveMonth(-1);
 $('nextM').onclick = () => moveMonth(1);
 $('pet').onclick = () => { squish(); hearts(1); };
 $('nameBtn').onclick = () => { const n = prompt('이름을 지어 주세요', S.name); if (n && n.trim()) { S.name = n.trim().slice(0, 8); render(); } };
-$('reset').onclick = e => { e.preventDefault(); if (confirm('처음부터 다시 할까요?')) { S = fresh(); R = null; say = ''; cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 }; render(); loadWeather(); } };
+$('reset').onclick = e => { e.preventDefault(); if (confirm('처음부터 다시 할까요?' + (S.couple ? ' 연결도 끊어져요.' : ''))) { stopSync(); S = fresh(); R = null; say = ''; cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 }; render(); loadWeather(); } };
+// ── 둘이 연결 (Firebase) ──
+// 커플 한 쌍 = couples/{초대 코드} 문서 하나. 펫·달력·지금 보고 있는 코스를 같이 쓴다. 지역·조건은 각자 폰에만 둔다.
+const FB = { apiKey: 'AIzaSyBlbU0f9y368dOZpEEcB8kn2mYhgFCjlWY', authDomain: 'couple-app-6f39e.firebaseapp.com', projectId: 'couple-app-6f39e', storageBucket: 'couple-app-6f39e.firebasestorage.app', messagingSenderId: '365403060897', appId: '1:365403060897:web:a01256cace618b14ac8ee0' };
+let db = null, uid = '', members = [], unsub = null, synced = false, lastJSON = '', pushT = 0, linkMsg = '';
+const linked = () => !!S.couple && members.length === 2;
+const partner = () => members.find(u => u !== uid) || '_';
+const coupleDoc = () => db.collection('couples').doc(S.couple);
+async function fbReady() {
+  if (db && uid) return true;
+  if (!window.firebase) return false;
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(FB);
+    uid = (await firebase.auth().signInAnonymously()).user.uid;
+    db = firebase.firestore();
+    return true;
+  } catch (e) { console.warn(e); return false; }
+}
+function sharedOf() {
+  const p = partner();
+  return JSON.parse(JSON.stringify({
+    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, plans: S.plans,
+    proposal: R ? { date: S.date, time: S.time, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
+  }));
+}
+function schedulePush() {
+  if (!db || !S.couple || !synced) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(() => {
+    if (!db || !S.couple || !synced) return;
+    const sh = sharedOf(), j = JSON.stringify(sh);
+    if (j === lastJSON) return;
+    lastJSON = j;
+    coupleDoc().update({ shared: sh, by: uid, at: Date.now() }).catch(e => console.warn(e));
+  }, 250);
+}
+function applyRemote(sh) {
+  const p = partner(), before = S.plans.length, lvBefore = level();
+  S.name = sh.name; S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
+  S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
+  const q = sh.proposal;
+  if (q) {
+    S.date = q.date; S.time = q.time; S.area = q.area; S.mode = q.mode; busy = false; buildId++;
+    R = { stops: q.stops, random: q.random, notes: q.notes || [], cond: q.cond || {}, flower: q.flower, me: !!(q.likes || {})[uid], you: !!(q.likes || {})[p] };
+  } else if (!busy) R = null;
+  if (S.plans.length > before) { say = '데이트가 잡혔어!<br>달력에 적어놨어.'; hearts(5); }
+  else if (level() === lvBefore && S.exp > 0 && !R) say = say || '';
+}
+function startSync() {
+  stopSync(true);
+  let first = true;
+  unsub = coupleDoc().onSnapshot(snap => {
+    if (!snap.exists || snap.metadata.hasPendingWrites) return;
+    const d = snap.data(), had = members.length;
+    members = d.members || [];
+    if (first || d.by !== uid) { if (d.by !== uid) applyRemote(d.shared || {}); }
+    if (had === 1 && members.length === 2) { say = '둘이 연결됐어! 이제 같이 키워줘.'; hearts(6); }
+    first = false; synced = true;
+    lastJSON = JSON.stringify(sharedOf());
+    linkMsg = ''; render();
+  }, e => { console.warn(e); linkMsg = '연결이 끊겼어요. 다시 시도해 주세요.'; synced = false; render(); });
+}
+function stopSync(keep) { if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
+async function createCouple() {
+  linkMsg = '만드는 중…'; render();
+  if (!(await fbReady())) { linkMsg = '서버에 연결하지 못했어요.'; return render(); }
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  for (let n = 0; n < 3; n++) {
+    const code = Array.from({ length: 6 }, () => rnd(abc.split(''))).join('');
+    try {
+      members = [uid];
+      await db.collection('couples').doc(code).set({ members: [uid], shared: sharedOf(), by: uid, at: Date.now() });
+      S.couple = code; linkMsg = ''; localStorage.setItem(KEY, JSON.stringify(S)); startSync(); return render();
+    } catch (e) { console.warn(e); }
+  }
+  members = []; linkMsg = '코드를 만들지 못했어요. 다시 눌러 주세요.'; render();
+}
+async function joinCouple(given) {
+  const code = (given || prompt('상대가 보내준 초대 코드 6자리를 입력하세요') || '').trim().toUpperCase();
+  if (!code) return;
+  linkMsg = '연결하는 중…'; render();
+  if (!(await fbReady())) { linkMsg = '서버에 연결하지 못했어요.'; return render(); }
+  try {
+    await db.collection('couples').doc(code).update({ members: firebase.firestore.FieldValue.arrayUnion(uid) });
+    S.couple = code; linkMsg = ''; R = null; say = '둘이 연결됐어! 이제 같이 키워줘.';
+    localStorage.setItem(KEY, JSON.stringify(S)); startSync(); go('home');
+  } catch (e) {
+    console.warn(e);
+    linkMsg = e.code === 'not-found' ? '그런 코드가 없어요. 다시 확인해 주세요.' : e.code === 'permission-denied' ? '이미 두 명이 연결된 코드예요.' : '연결하지 못했어요. 다시 시도해 주세요.';
+    render();
+  }
+}
+function unlinkCouple() {
+  if (linked() && !confirm('연결을 끊을까요? 이 폰에 있는 기록은 남아요.')) return;
+  stopSync(); S.couple = ''; linkMsg = ''; render();
+}
+function shareCode() {
+  const url = location.origin + location.pathname + '?c=' + S.couple, text = `우리 ${S.name} 같이 키우자! 초대 코드 ${S.couple}`;
+  if (navigator.share) navigator.share({ text, url }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => { linkMsg = '초대 링크를 복사했어요.'; render(); });
+  else prompt('이 링크를 상대에게 보내 주세요', url);
+}
+
 render();
 loadWeather();
+(async () => {
+  const invite = new URLSearchParams(location.search).get('c');
+  if (S.couple) { if (await fbReady()) startSync(); else { linkMsg = '서버에 연결하지 못했어요.'; render(); } }
+  else if (invite && /^[A-Z0-9]{6}$/i.test(invite)) { history.replaceState(null, '', location.pathname); if (confirm(`초대 코드 ${invite.toUpperCase()}로 연결할까요?`)) joinCouple(invite); }
+})();
 </script>
 </body>
 </html>
