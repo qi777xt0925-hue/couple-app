@@ -191,6 +191,7 @@
       <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
       <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
       <div class="field"><label>특별한 날</label><span class="chips"><button class="chip" id="special">기념일이야</button></span></div>
+      <div class="field"><label>예산</label><span style="flex:1"><select id="budget"></select><div class="small" style="margin-top:6px">둘이 합쳐서 쓰는 돈이에요</div></span></div>
       <div class="field"><label>신발</label><span class="chips"><button class="chip" id="shoes">구두 신었어</button></span></div>
       <div class="row" style="margin-top:12px">
         <button id="rec" class="btn">코스 짜줘</button>
@@ -255,7 +256,7 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
 if (!S.log) S.log = [];
@@ -382,6 +383,22 @@ async function locate() {
   render(); loadWeather();
 }
 
+// ── 예산 ──
+// 카카오는 가격을 주지 않는다. 가게 종류(분류 이름)로 "둘이 얼마쯤"을 어림한다. 단위: 만원.
+const BUDGETS = [0, 3, 5, 8, 10, 15, 20];
+const tierOf = b => !b ? '' : b <= 5 ? 'low' : b <= 10 ? 'mid' : 'high';
+function estCost(slot, path) {
+  if (slot === '맛집') return /오마카세|파인|한정식|스테이크|참치|장어|한우|프랑스/.test(path) ? 10 : /초밥|스시|회|이탈리안|육류|고기|갈비|삼겹|곱창|일본식주점|해물|생선|게,대게/.test(path) ? 6.5
+    : /분식|국수|칼국수|국밥|돈까스|김밥|라면|햄버거|샌드위치|만두|떡볶이|백반|기사식당|우동|베트남|쌀국수|순대|죽|덮밥/.test(path) ? 2.4 : 4.5;
+  if (slot === '카페') return 1.4;
+  if (slot === '한잔') return 5;
+  if (slot === '놀거리') return /공방|공예|미술|도자기|향수/.test(path) ? 6 : /방탈출/.test(path) ? 5 : /볼링|당구|스포츠|체육|사격|양궁/.test(path) ? 3 : /보드|만화|북카페|테마카페|오락|노래/.test(path) ? 2.4 : 3;
+  if (slot === '전시') return /갤러리|화랑/.test(path) ? 0 : 2;
+  return 0;
+}
+const won = v => v ? `약 ${v % 1 ? v.toFixed(1) : v}만원` : '무료';
+const totalCost = stops => Math.round(stops.reduce((a, x) => a + (x.est || 0), 0));
+
 // ── 코스 짜기 ──
 // 기념일이면 먼저 찾아볼 검색어 (못 찾으면 평소 검색어로 넘어간다)
 const SPECIALFOOD = { '한식': ['한정식'], '양식': ['파인다이닝', '레스토랑', '스테이크'], '중식': ['중식 코스요리'], '일식': ['오마카세', '스시'], '고기': ['한우 오마카세', '스테이크'] };
@@ -395,10 +412,10 @@ function specialKw(slot, c) {
 function kwFor(slot, c, night) {
   const fkw = { '아시안': '아시안음식', '고기': '고기집' };
   return {
-    '맛집': c.foods.length ? c.foods.map(f => fkw[f] || f) : night ? ['맛집', '이자카야'] : ['맛집', '브런치'],
+    '맛집': c.foods.length ? c.foods.map(f => fkw[f] || f) : c.tier === 'low' ? ['분식', '국수', '돈까스', '국밥', '백반'] : night ? ['맛집', '이자카야'] : ['맛집', '브런치'],
     '카페': ['카페', c.hot ? '빙수' : '디저트카페'],
     '한잔': ['와인바', '칵테일바', '이자카야'],
-    '놀거리': night ? ['보드게임카페', '방탈출', '볼링장', '만화카페'] : ['공방', '방탈출', '보드게임카페'],
+    '놀거리': c.tier === 'low' ? ['보드게임카페', '만화카페', '오락실'] : night ? ['보드게임카페', '방탈출', '볼링장', '만화카페'] : ['공방', '방탈출', '보드게임카페'],
     '전시': ['전시', '미술관', '갤러리'],
     '산책': night ? ['공원', '야경'] : ['공원', '산책로'],
   }[slot];
@@ -417,7 +434,7 @@ function slotsFor(c, random) {
     const act = rnd(fresh.length ? fresh : acts);
     let slot;
     if (mealTime && (lastMeal === null || t - lastMeal >= 4)) slot = '맛집';
-    else if (t >= 19 && !used['한잔'] && S.hours > 2 - (prev ? 0 : 1)) slot = '한잔';
+    else if (t >= 19 && !used['한잔'] && c.tier !== 'low' && S.hours > 2 - (prev ? 0 : 1)) slot = '한잔';
     else if (prev === null) slot = '카페';
     else if ((prev === '맛집' || prev === '카페' || prev === '한잔') && !(prev === '맛집' && end - t <= 1.25)) slot = act;
     else slot = (used['카페'] || 0) < 2 ? '카페' : act;
@@ -434,7 +451,8 @@ function slotsFor(c, random) {
 }
 async function findStop(slot, center, first, exclude, c, night) {
   const car = S.mode === 'car', been = new Set(S.plans.flatMap(p => p.stops.map(s => s.name)));
-  for (const k of (c.special ? shuffle(specialKw(slot, c)) : []).concat(shuffle(kwFor(slot, c, night)))) {
+  const cap = { low: { '맛집': 3, '놀거리': 3 }, mid: { '맛집': 7, '놀거리': 5 } }[c.tier] || {};   // 예산별로 한 곳에 쓸 수 있는 어림 상한
+  for (const k of (c.special && c.tier !== 'low' ? shuffle(specialKw(slot, c)) : []).concat(shuffle(kwFor(slot, c, night)))) {
     const tries = first ? [[`${S.area} ${k}`, car ? 3000 : 1500], [k, car ? 3000 : 1500], [k, 8000]] : [[k, car ? 2500 : 700], [k, car ? 5000 : 1500]];
     for (const [q, r] of tries) {
       let d = (await kwSearch(q, center, r, CODEKW[k] || (slot === '맛집' ? 'FD6' : undefined))).filter(x => !exclude.has(x.place_name));
@@ -444,10 +462,11 @@ async function findStop(slot, center, first, exclude, c, night) {
       if (slot === '카페') d = d.filter(x => !/테마카페/.test(x.category_name));
       if (slot === '맛집' && c.foods.length) d = d.filter(x => c.foods.some(f => (FOODCAT[f] || new RegExp(f)).test(x.category_name)));   // 고른 음식 종류만
       if (slot === '맛집' && (c.ate || []).length) { const alt = d.filter(x => !c.ate.includes(x.category_name.split(' > ').pop())); if (alt.length) d = alt; }
+      if (cap[slot]) { const ok = d.filter(x => estCost(slot, x.category_name) <= cap[slot]); if (ok.length) d = ok; }
       if (!d.length) continue;
       const un = d.filter(x => !been.has(x.place_name));
       const x = rnd((un.length ? un : d).slice(0, 10));
-      return { slot, night: !!night, cat: slot, indoor: slot !== '산책', name: x.place_name, url: x.place_url,
+      return { slot, night: !!night, cat: slot, est: estCost(slot, x.category_name), indoor: slot !== '산책', name: x.place_name, url: x.place_url,
                why: `${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}`, lat: +x.y, lon: +x.x, park: null, sub: null };
     }
   }
@@ -460,6 +479,7 @@ async function buildCourse(random) {
   const c = conditions();
   c.foods = random ? [] : S.foods.slice();
   c.special = S.special;
+  c.budget = S.budget; c.tier = tierOf(S.budget);
   if (c.special) c.notes.unshift('기념일이니까 분위기 좋은 곳 위주로 골랐어');
   R = null; busy = true; say = `${md(S.date)} 코스, 찾아볼게!`; render();
   const stops = [], names = new Set();
@@ -470,6 +490,20 @@ async function buildCourse(random) {
     if (my !== buildId) return;
     if (s && slot === '맛집') c.ate = (c.ate || []).concat(s.why.split(' · ')[0]);
     if (s) { s.at = at; stops.push(s); names.add(s.name); center = [s.lat, s.lon]; }
+  }
+  // 예산을 넘으면: 돈 드는 놀거리·한잔을 무료 산책으로 바꾸고, 그래도 넘으면 비싼 곳부터 뺀다 (밥은 남긴다)
+  if (c.budget && c.budget < 20) {
+    for (let guard = 0; guard < 6 && totalCost(stops) > c.budget; guard++) {
+      const i = stops.map((x, k) => k).filter(k => stops[k].slot !== '맛집' && stops[k].est > 0).sort((a, b) => stops[b].est - stops[a].est)[0];
+      if (i == null) break;
+      const old = stops[i];
+      const walk = c.outdoorOK && !stops.some(x => x.slot === '산책') && old.slot !== '카페'
+        ? await findStop('산책', [old.lat, old.lon], false, names, c, old.night) : null;
+      if (my !== buildId) return;
+      if (walk) { walk.at = old.at; stops[i] = walk; names.add(walk.name); c.notes.push(`예산에 맞추려고 ${old.cat} 대신 산책을 넣었어`); }
+      else if (stops.length > 1) { stops.splice(i, 1); c.notes.push(`예산에 맞추려고 ${old.cat}(${old.name})는 뺐어`); }
+      else break;
+    }
   }
   await extras(stops);
   let flower = null;
@@ -657,6 +691,7 @@ function render() {
   $('modes').innerHTML = Object.keys(MODES).map(k => `<button class="chip ${S.mode === k ? 'on' : ''}" onclick="setCond('mode','${k}')">${MODES[k]}</button>`).join('');
   $('foods').innerHTML = FOODS.map(f => `<button class="chip ${S.foods.includes(f) ? 'on' : ''}" onclick="toggleFood('${f}')">${f}</button>`).join('');
   $('cats').innerHTML = WANTS.map(c => `<button class="chip ${S.cats.includes(c) ? 'on' : ''}" onclick="toggleCat('${c}')">${c}</button>`).join('');
+  $('budget').innerHTML = BUDGETS.map(b => `<option value="${b}" ${b === S.budget ? 'selected' : ''}>${b ? b + '만원' + (b === 20 ? ' 이상' : ' 안쪽') : '상관없어'}</option>`).join('');
   $('special').className = 'chip' + (S.special ? ' on' : '');
   $('special').textContent = S.special ? '🎉 기념일이야' : '기념일이야';
   $('shoes').className = 'chip' + (S.shoes ? ' on' : '');
@@ -671,11 +706,12 @@ function render() {
     $('courseCard').innerHTML = `
       <div class="card course">
         ${R.random ? '<span class="tag">🎲 랜덤</span>' : ''}${R.cond.special ? '<span class="tag">🎉 기념일</span>' : ''}<span class="tag">${S.area}</span><span class="tag">${span()}</span><span class="tag">${S.mode === 'car' ? '차량' : '도보'}</span>
-        <div class="ctitle">${md(S.date)}(${dow(S.date)}) ${span()}</div>
+        <div class="ctitle" style="margin-bottom:4px">${md(S.date)}(${dow(S.date)}) ${span()}</div>
+        <div class="small" style="margin-bottom:12px">💰 둘이 <b style="color:var(--ink)">약 ${totalCost(R.stops)}만원</b>${R.cond.budget ? (totalCost(R.stops) <= R.cond.budget || R.cond.budget === 20 ? ` · 예산 ${R.cond.budget}만원 안쪽` : ` · <span style="color:var(--peach-deep)">예산 ${R.cond.budget}만원을 넘을 것 같아요. 한 곳을 빼 보세요</span>`) : ''}<br>가게 종류로 어림한 값이라 실제와 다를 수 있어요.</div>
         ${R.stops.map((s, i) => `
           ${i ? `<div class="leg">${legText(R.stops[i - 1], s)}</div>` : ''}
           <div class="stop"><div class="num">${i + 1}</div><div class="body">
-            ${s.at != null ? `<span class="tag" style="background:var(--peach);color:#fff">${hm(s.at)}</span>` : ''}<span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>
+            ${s.at != null ? `<span class="tag" style="background:var(--peach);color:#fff">${hm(s.at)}</span>` : ''}<span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>${s.est != null ? `<span class="tag" style="background:#f3f0ea;color:var(--sub)">${won(s.est)}</span>` : ''}
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="sname">${s.name}</div><span style="display:flex;gap:4px;flex:none"><button class="mini sub" onclick="swapStop(${i})">바꾸기</button>${R.stops.length > 1 ? `<button class="mini sub" style="color:var(--sub)" onclick="removeStop(${i})">빼기</button>` : ''}</span></div>
             <div class="small">${s.why} · <a href="${s.url}" target="_blank" rel="noopener">지도</a></div>
             ${S.mode !== 'car' && s.sub ? `<div class="park">🚇 <b>${s.sub.name}</b>에서 걸어서 약 ${walkMin(s.sub.dist * 1.3)}분 · <a href="${s.sub.url}" target="_blank" rel="noopener">역 보기</a></div>` : ''}
@@ -751,6 +787,7 @@ $('spot').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('start').onchange = e => setCond('start', +e.target.value);
 $('hours').onchange = e => setCond('hours', +e.target.value);
 $('special').onclick = () => setCond('special', !S.special);
+$('budget').onchange = e => setCond('budget', +e.target.value);
 $('shoes').onclick = () => setCond('shoes', !S.shoes);
 $('rec').onclick = () => { if (!busy) buildCourse(false); };
 $('rand').onclick = () => { if (!busy) buildCourse(true); };
