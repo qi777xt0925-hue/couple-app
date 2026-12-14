@@ -279,6 +279,16 @@ function nearestParking(s) {
     res(p ? { name: p.place_name, dist: +p.distance, url: p.place_url } : null);
   }, { location: new kakao.maps.LatLng(s.lat, s.lon), radius: 700, sort: kakao.maps.services.SortBy.DISTANCE }));
 }
+function nearestStation(s) {
+  return new Promise(res => svc.categorySearch('SW8', (d, st) => {
+    const p = st === kakao.maps.services.Status.OK && d.length ? d[0] : null;
+    res(p ? { name: p.place_name, dist: +p.distance, url: p.place_url } : null);
+  }, { location: new kakao.maps.LatLng(s.lat, s.lon), radius: 1200, sort: kakao.maps.services.SortBy.DISTANCE }));
+}
+const extras = async list => {                          // 차량이면 주차장, 도보면 가까운 지하철역
+  const f = S.mode === 'car' ? nearestParking : nearestStation, k = S.mode === 'car' ? 'park' : 'sub';
+  const r = await Promise.all(list.map(f)); list.forEach((x, i) => x[k] = r[i]);
+};
 
 // ── 지역 정하기: 시·도 / 시·군·구 / (선택) 동네·역 → 좌표 ──
 let locMsg = '';
@@ -355,7 +365,7 @@ async function findStop(slot, center, first, exclude, c) {
       const un = d.filter(x => !been.has(x.place_name));
       const x = rnd((un.length ? un : d).slice(0, 10));
       return { slot, cat: /와인바|칵테일바/.test(k) ? '한잔' : slot === '디저트' ? '카페' : slot, indoor: slot !== '산책', name: x.place_name, url: x.place_url,
-               why: `${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}`, lat: +x.y, lon: +x.x, park: null };
+               why: `${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}`, lat: +x.y, lon: +x.x, park: null, sub: null };
     }
   }
   return null;
@@ -377,7 +387,7 @@ async function buildCourse(random) {
     if (my !== buildId) return;
     if (s) { stops.push(s); names.add(s.name); center = [s.lat, s.lon]; }
   }
-  if (S.mode === 'car') { const ps = await Promise.all(stops.map(nearestParking)); stops.forEach((s, i) => s.park = ps[i]); }
+  await extras(stops);
   let flower = null;
   if (c.special && stops.length) {                       // 기념일: 첫 장소 근처 꽃집
     const d = (await kwSearch('꽃집', [stops[0].lat, stops[0].lon], 1000)).slice().sort((a, b) => a.distance - b.distance)[0];
@@ -395,7 +405,7 @@ async function swapStop(i) {
   const center = i ? [R.stops[i - 1].lat, R.stops[i - 1].lon] : S.center;
   const s = await findStop(cur.slot, center, i === 0, new Set(R.stops.map(x => x.name)), R.cond);
   if (my !== buildId || !R || !s) return;
-  if (S.mode === 'car') s.park = await nearestParking(s);
+  await extras([s]);
   R.stops[i] = s; R.me = R.you = false;
   render();
 }
@@ -483,10 +493,14 @@ function meters(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * R0 * Math.asin(Math.sqrt(h));
 }
+const walkMin = m => Math.max(1, Math.round(m / 67));
 function legText(a, b) {
   const m = meters(a, b) * 1.3;                       // 길은 직선보다 돌아가니까 1.3배로 어림
   const dist = m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
-  return S.mode === 'car' ? `🚗 약 ${dist} 이동` : `🚶 걸어서 약 ${Math.max(1, Math.round(m / 67))}분 (${dist})`;
+  if (S.mode === 'car') return `🚗 <b>${a.name}</b>에서 약 ${dist} 이동`;
+  const st = x => x.sub ? x.sub.name.split(' ')[0] : '';
+  const far = m > 1000 && st(a) && st(b) && st(a) !== st(b) ? `<br>🚇 멀면 지하철로: ${a.sub.name} → ${b.sub.name}` : '';
+  return `🚶 <b>${a.name}</b>에서 걸어서 약 ${walkMin(m)}분 (${dist})${far}`;
 }
 function render() {
   const lv = level(), cur = STAGES[lv], nxt = STAGES[lv + 1], t = today();
@@ -546,6 +560,7 @@ function render() {
             <span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="sname">${s.name}</div><button class="mini sub" onclick="swapStop(${i})">바꾸기</button></div>
             <div class="small">${s.why} · <a href="${s.url}" target="_blank" rel="noopener">지도</a></div>
+            ${S.mode !== 'car' && s.sub ? `<div class="park">🚇 <b>${s.sub.name}</b>에서 걸어서 약 ${walkMin(s.sub.dist * 1.3)}분 · <a href="${s.sub.url}" target="_blank" rel="noopener">역 보기</a></div>` : ''}
             ${S.mode === 'car' ? `<div class="park">${s.park ? `🅿️ <b>${s.park.name}</b> · 여기서 ${s.park.dist}m · <a href="${s.park.url}" target="_blank" rel="noopener">요금·운영시간 보기</a>` : '🅿️ 700m 안에 주차장을 못 찾았어요'}</div>` : ''}
           </div></div>`).join('')}
         ${R.flower ? `<div class="park" style="margin-top:14px;background:#fff0f3;color:#b0506a">💐 기념일이니까 꽃 어때? <b>${R.flower.name}</b> · 첫 장소에서 ${R.flower.dist}m · <a style="color:#b0506a" href="${R.flower.url}" target="_blank" rel="noopener">지도</a></div>` : ''}
