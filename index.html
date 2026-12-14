@@ -73,7 +73,7 @@
   .card { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
   .field { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
   .field + .field { border-top: 1px solid var(--line); }
-  .field > label { width: 56px; font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
+  .field > label { width: 62px; font-size: 13px; font-weight: 700; color: var(--sub); flex: none; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
   select, input { border: 0; background: var(--peach-pale); border-radius: 12px; padding: 9px 12px; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--ink); }
   input { width: 100%; outline: none; }
@@ -176,7 +176,8 @@
     <div class="card">
       <div class="field"><label>지역</label><span class="chips"><select id="sido"></select><select id="sgg"></select></span></div>
       <div class="field"><label>동네·역</label><span style="flex:1"><input id="spot" placeholder="예: 성수동, 홍대입구역 (비워도 돼요)"><div class="small" id="where" style="margin-top:5px"></div></span></div>
-      <div class="field"><label>시간</label><span class="chips" id="times"></span></div>
+      <div class="field"><label>만나는 시각</label><span class="chips"><select id="start"></select></span></div>
+    <div class="field"><label>몇 시간</label><span style="flex:1"><span class="chips" id="hours"></span><div class="small" id="spanText" style="margin-top:6px"></div></span></div>
       <div class="field"><label>이동</label><span class="chips" id="modes"></span></div>
       <div class="field"><label>음식</label><span class="chips" id="foods"></span></div>
       <div class="field"><label>하고 싶은 것</label><span class="chips" id="cats"></span></div>
@@ -227,7 +228,11 @@ const REGIONS = {
   '경남': '거제시 거창군 고성군 김해시 남해군 밀양시 사천시 산청군 양산시 의령군 진주시 창녕군 창원시 통영시 하동군 함안군 함양군 합천군',
   '제주': '제주시 서귀포시',
 };
-const TIMES = { day: '☀️ 낮 데이트', night: '🌙 저녁 데이트' };
+const HOURS = [2, 3, 4, 6, 8];                       // 만나는 시간(몇 시간)
+const hm = h => `${Math.floor(h)}:${h % 1 ? '30' : '00'}`;
+const span = () => `${hm(S.start)}~${hm(S.start + S.hours)}`;
+const timeLabel = t => t === 'day' ? '낮' : t === 'night' ? '저녁' : t;   // 예전 기록은 낮/저녁으로 저장돼 있다
+const DUR = { '맛집': 1.5, '카페': 1, '한잔': 1.5, '놀거리': 1.5, '전시': 1.5, '산책': 1 };
 const MODES = { walk: '🚶 도보·대중교통', car: '🚗 차량' };
 const WANTS = ['놀거리', '전시', '산책'];
 const FOODS = ['한식', '양식', '중식', '일식', '아시안', '고기'];   // 카카오 분류 이름과 맞춘 음식 종류
@@ -240,9 +245,10 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
-const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), time: 'day', mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [], couple: '' });
+const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, plans: [], couple: '' });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
+if (!S.start) { S.start = S.time === 'night' ? 18 : 12; S.hours = 4; }
 if (S.date < today()) S.date = today();
 let R = null;            // 지금 보여주는 코스 { stops, me, you, random, notes }
 let say = '';
@@ -367,49 +373,66 @@ async function locate() {
 const SPECIALFOOD = { '한식': ['한정식'], '양식': ['파인다이닝', '레스토랑', '스테이크'], '중식': ['중식 코스요리'], '일식': ['오마카세', '스시'], '고기': ['한우 오마카세', '스테이크'] };
 function specialKw(slot, c) {
   if (slot === '맛집') return c.foods.length ? c.foods.flatMap(f => SPECIALFOOD[f] || []) : ['파인다이닝', '레스토랑', '오마카세', '코스요리'];
-  if (slot === '카페') return S.time === 'night' ? ['와인바', '칵테일바'] : ['디저트카페', '케이크'];
+  if (slot === '카페') return ['디저트카페', '케이크'];
+  if (slot === '한잔') return ['와인바', '칵테일바'];
   return [];
 }
-// 순서 칸(slot)마다 쓸 검색어. '디저트'는 화면에는 카페로 보인다.
-function kwFor(slot, c) {
-  const night = S.time === 'night';
+// 순서 칸(slot)마다 쓸 검색어. night = 그 칸이 저녁(17:30 이후)인지
+function kwFor(slot, c, night) {
   const fkw = { '아시안': '아시안음식', '고기': '고기집' };
   return {
     '맛집': c.foods.length ? c.foods.map(f => fkw[f] || f) : night ? ['맛집', '이자카야'] : ['맛집', '브런치'],
-    '카페': night ? ['카페', '와인바'] : ['카페', c.hot ? '빙수' : '디저트카페'],
-    '디저트': [c.hot ? '빙수' : '디저트카페'],
+    '카페': ['카페', c.hot ? '빙수' : '디저트카페'],
+    '한잔': ['와인바', '칵테일바', '이자카야'],
     '놀거리': night ? ['보드게임카페', '방탈출', '볼링장', '만화카페'] : ['공방', '방탈출', '보드게임카페'],
     '전시': ['전시', '미술관', '갤러리'],
     '산책': night ? ['공원', '야경'] : ['공원', '산책로'],
   }[slot];
 }
+// 만나는 시각과 시간에 맞춰 시간표를 짠다: 밥때(11~14시, 17:30~20:30)엔 밥, 그 사이엔 놀거리와 카페를 번갈아
 function slotsFor(c, random) {
-  const night = S.time === 'night';
-  let mids = ['놀거리'].concat(night ? [] : ['전시'], c.outdoorOK ? ['산책'] : []);
-  const dropped = [];                                  // 골랐지만 그날 조건 때문에 못 넣은 것
-  if (!random && S.cats.length) {
-    if (S.cats.includes('전시') && night) dropped.push('전시는 저녁엔 거의 닫아서 뺐어');
-    if (S.cats.includes('산책') && !c.outdoorOK && !c.notes.length) dropped.push('산책은 이번엔 뺐어');
-    const want = mids.filter(m => S.cats.includes(m));
-    if (want.length) mids = want;
+  const end = S.start + S.hours, slots = [], dropped = [], used = {};
+  const want = !random && S.cats.length ? S.cats : null;
+  let t = S.start, lastMeal = null, prev = null, sawExhibitHour = false;
+  while (t < end - 0.25 && slots.length < 6) {
+    const mealTime = (t >= 11 && t < 14) || (t >= 17.5 && t < 20.5);
+    let acts = ['놀거리'].concat(t < 17.5 ? ['전시'] : [], c.outdoorOK && t < 21 ? ['산책'] : []);
+    if (t < 17.5) sawExhibitHour = true;
+    if (want) { const w = acts.filter(a => want.includes(a)); if (w.length) acts = w; }
+    const fresh = acts.filter(a => !used[a] && a !== prev);
+    const act = rnd(fresh.length ? fresh : acts);
+    let slot;
+    if (mealTime && (lastMeal === null || t - lastMeal >= 4)) slot = '맛집';
+    else if (t >= 19 && !used['한잔'] && S.hours > 2 - (prev ? 0 : 1)) slot = '한잔';
+    else if (prev === null) slot = '카페';
+    else if ((prev === '맛집' || prev === '카페' || prev === '한잔') && !(prev === '맛집' && end - t <= 1.25)) slot = act;
+    else slot = (used['카페'] || 0) < 2 ? '카페' : act;
+    if (slot === '맛집') lastMeal = t;
+    used[slot] = (used[slot] || 0) + 1;
+    slots.push({ slot, at: t, night: t >= 17.5 });
+    prev = slot; t += DUR[slot];
   }
-  const mid = rnd(mids);
-  const slots = ['맛집', mid, '카페'];
-  if (level() >= 2) slots.push(c.outdoorOK && mid !== '산책' ? '산책' : mid === '놀거리' ? '디저트' : '놀거리');   // 어린이부터 4곳
+  if (want) {
+    if (want.includes('전시') && !sawExhibitHour) dropped.push('전시는 저녁엔 거의 닫아서 뺐어');
+    if (want.includes('산책') && !c.outdoorOK && !c.notes.length) dropped.push('산책은 이번엔 뺐어');
+  }
   return { slots, dropped };
 }
-async function findStop(slot, center, first, exclude, c) {
+async function findStop(slot, center, first, exclude, c, night) {
   const car = S.mode === 'car', been = new Set(S.plans.flatMap(p => p.stops.map(s => s.name)));
-  for (const k of (c.special ? shuffle(specialKw(slot, c)) : []).concat(shuffle(kwFor(slot, c)))) {
+  for (const k of (c.special ? shuffle(specialKw(slot, c)) : []).concat(shuffle(kwFor(slot, c, night)))) {
     const tries = first ? [[`${S.area} ${k}`, car ? 3000 : 1500], [k, car ? 3000 : 1500], [k, 8000]] : [[k, car ? 2500 : 700], [k, car ? 5000 : 1500]];
     for (const [q, r] of tries) {
       let d = (await kwSearch(q, center, r, CODEKW[k] || (slot === '맛집' ? 'FD6' : undefined))).filter(x => !exclude.has(x.place_name));
       if (slot === '맛집') d = d.filter(x => !/제과|베이커리|간식|카페|도시락|패스트푸드/.test(x.category_name));   // 밥이 되는 곳만
+      // 놀거리·전시·산책을 찾는데 이름만 비슷한 식당·카페가 걸리면 뺀다 (보드게임·만화카페 같은 테마카페는 남긴다)
+      if (['놀거리', '전시', '산책'].includes(slot)) d = d.filter(x => !/^음식점/.test(x.category_name) || (slot === '놀거리' && /테마카페/.test(x.category_name)));
+      if (slot === '카페') d = d.filter(x => !/테마카페/.test(x.category_name));
       if (slot === '맛집' && c.foods.length) d = d.filter(x => c.foods.some(f => (FOODCAT[f] || new RegExp(f)).test(x.category_name)));   // 고른 음식 종류만
       if (!d.length) continue;
       const un = d.filter(x => !been.has(x.place_name));
       const x = rnd((un.length ? un : d).slice(0, 10));
-      return { slot, cat: /와인바|칵테일바/.test(k) ? '한잔' : slot === '디저트' ? '카페' : slot, indoor: slot !== '산책', name: x.place_name, url: x.place_url,
+      return { slot, night: !!night, cat: slot, indoor: slot !== '산책', name: x.place_name, url: x.place_url,
                why: `${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}`, lat: +x.y, lon: +x.x, park: null, sub: null };
     }
   }
@@ -427,10 +450,10 @@ async function buildCourse(random) {
   const stops = [], names = new Set();
   let center = S.center;
   const { slots, dropped } = slotsFor(c, random);
-  for (const slot of slots) {
-    const s = await findStop(slot, center, !stops.length, names, c);
+  for (const { slot, at, night } of slots) {
+    const s = await findStop(slot, center, !stops.length, names, c, night);
     if (my !== buildId) return;
-    if (s) { stops.push(s); names.add(s.name); center = [s.lat, s.lon]; }
+    if (s) { s.at = at; stops.push(s); names.add(s.name); center = [s.lat, s.lon]; }
   }
   await extras(stops);
   let flower = null;
@@ -440,7 +463,7 @@ async function buildCourse(random) {
   }
   if (my !== buildId) return;
   busy = false;
-  if (stops.length < 2) { say = '그 조건으로는 코스가 안 나와… 지역이나 조건을 바꿔볼래?'; return render(); }
+  if (!stops.length) { say = '그 조건으로는 코스가 안 나와… 지역이나 조건을 바꿔볼래?'; return render(); }
   R = { stops, me: false, you: false, random, notes: c.notes.concat(dropped), cond: c, flower };
   say = ''; render();
 }
@@ -448,8 +471,9 @@ async function swapStop(i) {
   if (!R || busy) return;
   const my = buildId, cur = R.stops[i];
   const center = i ? [R.stops[i - 1].lat, R.stops[i - 1].lon] : S.center;
-  const s = await findStop(cur.slot, center, i === 0, new Set(R.stops.map(x => x.name)), R.cond);
+  const s = await findStop(cur.slot, center, i === 0, new Set(R.stops.map(x => x.name)), R.cond, cur.night);
   if (my !== buildId || !R || !s) return;
+  s.at = cur.at;
   await extras([s]);
   R.stops[i] = s; R.me = R.you = false;
   render();
@@ -458,8 +482,8 @@ function pick(who) {
   if (!R || (who === 'you' && linked())) return;
   R[who] = true;
   if (R.me && R.you) {                                                     // 둘 다 골라야 달력에 들어간다
-    S.plans.push({ id: Date.now(), date: S.date, time: S.time, area: S.area, mode: S.mode, done: false,
-                   stops: R.stops.map(s => ({ name: s.name, url: s.url, cat: s.cat, park: s.park ? s.park.name : '' })) });
+    S.plans.push({ id: Date.now(), date: S.date, time: span(), area: S.area, mode: S.mode, done: false,
+                   stops: R.stops.map(s => ({ name: s.name, url: s.url, cat: s.cat, at: s.at == null ? null : s.at, park: s.park ? s.park.name : '' })) });
     S.exp += 10;
     say = `${md(S.date)} 데이트,<br>달력에 적어놨어!`;
     R = null; go('home'); hearts(5);
@@ -559,10 +583,10 @@ function render() {
   if (lv !== shownLv) {
     const grew = shownLv >= 0 && lv > shownLv;
     shownLv = lv; drawPet(lv);
-    if (grew) { anim('pop', 900); hearts(8); if (!R) say = `나 <b>${cur.label}</b> 됐어!${lv === 2 ? ' 이제 코스를 4곳으로 짜줄게.' : ' 고마워.'}`; }
+    if (grew) { anim('pop', 900); hearts(8); if (!R) say = `나 <b>${cur.label}</b> 됐어!${lv === 2 ? ' 많이 컸지?' : ' 고마워.'}`; }
   }
   $('lv').textContent = `${cur.label} 단계`;
-  $('next').textContent = nxt ? `${nxt.label}까지 ${nxt.exp - S.exp}${lv < 2 ? ' · 어린이부터 코스 4곳' : ''}` : '다 자랐어요';
+  $('next').textContent = nxt ? `${nxt.label}까지 ${nxt.exp - S.exp}` : '다 자랐어요';
   $('barFill').style.width = (nxt ? (S.exp - cur.exp) / (nxt.exp - cur.exp) * 100 : 100) + '%';
   $('feedMe').className = 'btn small' + (S.me === t ? ' done' : '');
   $('feedMe').textContent = S.me === t ? '나 ✓ 쓰다듬었어' : '🤍 내가 쓰다듬기';
@@ -594,7 +618,9 @@ function render() {
   $('sgg').innerHTML = REGIONS[S.sido].split(' ').map(a => `<option ${a === S.sgg ? 'selected' : ''}>${a}</option>`).join('');
   if (document.activeElement !== $('spot')) $('spot').value = S.spot;
   $('where').textContent = locMsg || `📍 ${S.area} 근처 기준`;
-  $('times').innerHTML = Object.keys(TIMES).map(k => `<button class="chip ${S.time === k ? 'on' : ''}" onclick="setCond('time','${k}')">${TIMES[k]}</button>`).join('');
+  $('start').innerHTML = Array.from({ length: 13 }, (_, i) => i + 10).map(h => `<option value="${h}" ${h === S.start ? 'selected' : ''}>${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시</option>`).join('');
+  $('hours').innerHTML = HOURS.map(h => `<button class="chip ${S.hours === h ? 'on' : ''}" onclick="setCond('hours',${h})">${h}시간</button>`).join('');
+  $('spanText').textContent = `${hm(S.start)}에 만나서 ${hm(S.start + S.hours)}쯤 헤어져요`;
   $('modes').innerHTML = Object.keys(MODES).map(k => `<button class="chip ${S.mode === k ? 'on' : ''}" onclick="setCond('mode','${k}')">${MODES[k]}</button>`).join('');
   $('foods').innerHTML = FOODS.map(f => `<button class="chip ${S.foods.includes(f) ? 'on' : ''}" onclick="toggleFood('${f}')">${f}</button>`).join('');
   $('cats').innerHTML = WANTS.map(c => `<button class="chip ${S.cats.includes(c) ? 'on' : ''}" onclick="toggleCat('${c}')">${c}</button>`).join('');
@@ -611,12 +637,12 @@ function render() {
     $('petSay').innerHTML = sayBox(`<b>${md(S.date)}</b> 코스 짜봤어!${notes.length ? '<br>' + notes.join('. ') + '.' : ''}`);
     $('courseCard').innerHTML = `
       <div class="card course">
-        ${R.random ? '<span class="tag">🎲 랜덤</span>' : ''}${R.cond.special ? '<span class="tag">🎉 기념일</span>' : ''}<span class="tag">${S.area}</span><span class="tag">${S.time === 'day' ? '낮' : '저녁'}</span><span class="tag">${S.mode === 'car' ? '차량' : '도보'}</span>
-        <div class="ctitle">${md(S.date)}(${dow(S.date)}) 데이트 코스</div>
+        ${R.random ? '<span class="tag">🎲 랜덤</span>' : ''}${R.cond.special ? '<span class="tag">🎉 기념일</span>' : ''}<span class="tag">${S.area}</span><span class="tag">${span()}</span><span class="tag">${S.mode === 'car' ? '차량' : '도보'}</span>
+        <div class="ctitle">${md(S.date)}(${dow(S.date)}) ${span()}</div>
         ${R.stops.map((s, i) => `
           ${i ? `<div class="leg">${legText(R.stops[i - 1], s)}</div>` : ''}
           <div class="stop"><div class="num">${i + 1}</div><div class="body">
-            <span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>
+            ${s.at != null ? `<span class="tag" style="background:var(--peach);color:#fff">${hm(s.at)}</span>` : ''}<span class="tag">${s.cat}</span><span class="tag">${s.indoor ? '실내' : '야외'}</span>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="sname">${s.name}</div><button class="mini sub" onclick="swapStop(${i})">바꾸기</button></div>
             <div class="small">${s.why} · <a href="${s.url}" target="_blank" rel="noopener">지도</a></div>
             ${S.mode !== 'car' && s.sub ? `<div class="park">🚇 <b>${s.sub.name}</b>에서 걸어서 약 ${walkMin(s.sub.dist * 1.3)}분 · <a href="${s.sub.url}" target="_blank" rel="noopener">역 보기</a></div>` : ''}
@@ -641,7 +667,7 @@ function render() {
   const dd = up ? Math.round((new Date(up.date + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5) : 0;
   $('nextDate').innerHTML = up ? `
     <div class="plan" onclick="go('cal')" style="cursor:pointer;margin-top:0">
-      <div class="head"><span><span class="dday">${dd ? 'D-' + dd : '오늘!'}</span><span class="small">${md(up.date)}(${dow(up.date)}) ${up.time === 'day' ? '낮' : '저녁'} · ${up.area}</span></span></div>
+      <div class="head"><span><span class="dday">${dd ? 'D-' + dd : '오늘!'}</span><span class="small">${md(up.date)}(${dow(up.date)}) ${timeLabel(up.time)} · ${up.area}</span></span></div>
       <div style="font-weight:700;line-height:1.6">${up.stops.map(x => x.name).join(' → ')}</div>
     </div>` : `
     <div class="plan" style="margin-top:0;text-align:center;padding:16px">
@@ -667,9 +693,9 @@ function render() {
   const list = S.plans.slice().sort((a, b) => a.date.localeCompare(b.date));
   $('plans').innerHTML = list.length ? list.map(p => `
     <div class="plan">
-      <div class="head"><span class="small">${md(p.date)}(${dow(p.date)}) ${p.time === 'day' ? '낮' : '저녁'} · ${p.area} · ${p.mode === 'car' ? '차량' : '도보'}</span>
+      <div class="head"><span class="small">${md(p.date)}(${dow(p.date)}) ${timeLabel(p.time)} · ${p.area} · ${p.mode === 'car' ? '차량' : '도보'}</span>
       <span style="display:flex;gap:4px">${p.done ? '<span class="small">다녀옴 ✓</span>' : `<button class="mini" onclick="planDone(${p.id})">다녀왔어</button><button class="mini sub" onclick="planDel(${p.id})">취소</button>`}</span></div>
-      <ol>${p.stops.map(s => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>${s.park ? ` <span class="small">🅿️ ${s.park}</span>` : ''}</li>`).join('')}</ol>
+      <ol>${p.stops.map(s => `<li>${s.at != null ? `<span class="small">${hm(s.at)}</span> ` : ''}<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>${s.park ? ` <span class="small">🅿️ ${s.park}</span>` : ''}</li>`).join('')}</ol>
     </div>`).join('')
     : '<div class="small" style="margin:10px 2px">코스가 마음에 들어 둘 다 "좋아"를 누르면 여기에 잡혀요.</div>';
   save();
@@ -679,6 +705,7 @@ $('sido').onchange = e => { S.sido = e.target.value; S.sgg = REGIONS[S.sido].spl
 $('sgg').onchange = e => { S.sgg = e.target.value; S.spot = ''; locate(); };
 $('spot').onchange = e => { S.spot = e.target.value.trim().slice(0, 20); locate(); };
 $('spot').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('start').onchange = e => setCond('start', +e.target.value);
 $('special').onclick = () => setCond('special', !S.special);
 $('shoes').onclick = () => setCond('shoes', !S.shoes);
 $('rec').onclick = () => { if (!busy) buildCourse(false); };
@@ -711,7 +738,7 @@ function sharedOf() {
   const p = partner();
   return JSON.parse(JSON.stringify({
     name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, plans: S.plans,
-    proposal: R ? { date: S.date, time: S.time, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
+    proposal: R ? { date: S.date, start: S.start, hours: S.hours, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
   }));
 }
 function schedulePush() {
@@ -731,7 +758,7 @@ function applyRemote(sh) {
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
   const q = sh.proposal;
   if (q) {
-    S.date = q.date; S.time = q.time; S.area = q.area; S.mode = q.mode; busy = false; buildId++;
+    S.date = q.date; S.start = q.start || S.start; S.hours = q.hours || S.hours; S.area = q.area; S.mode = q.mode; busy = false; buildId++;
     R = { stops: q.stops, random: q.random, notes: q.notes || [], cond: q.cond || {}, flower: q.flower, me: !!(q.likes || {})[uid], you: !!(q.likes || {})[p] };
   } else if (!busy) R = null;
   if (S.plans.length > before) { say = '데이트가 잡혔어!<br>달력에 적어놨어.'; hearts(5); }
