@@ -185,6 +185,7 @@
   @keyframes fade { from { opacity: 0; } }
   .pagetitle { font-size: 22px; font-weight: 800; padding-top: 4px; }
   .tabbar { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 430px; display: flex; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); z-index: 10; }
+  body.kb .tabbar { display: none; }
   .tabbar button { flex: 1; background: none; padding: 8px 0 4px; font-size: 11.5px; font-weight: 700; color: #c4b0a6; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
   .tabbar button span { font-size: 22px; filter: grayscale(1) opacity(.55); transition: filter .15s, transform .15s; }
   .tabbar button.on { color: var(--peach-deep); }
@@ -1565,6 +1566,12 @@ function shareCode() {
   else { linkMsg = '이 주소를 상대에게 보내 주세요: ' + url; render(); }
 }
 
+// 글을 쓰는 동안: 아래 탭을 숨기고, 쓰는 칸이 키보드 위로 보이게 끌어온다
+{ const typing = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(date|time|checkbox|radio|range|file|button|submit)$/.test(el.type)));
+  const show = () => { const el = document.activeElement; if (typing(el)) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  document.addEventListener('focusin', e => { if (typing(e.target)) { document.body.classList.add('kb'); setTimeout(show, 350); } });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.classList.remove('kb'); }, 150));
+  window.addEventListener('resize', () => setTimeout(show, 50)); }
 // 화면을 다시 그려도 쓰던 입력 칸의 커서를 지킨다(상대 소식이 들어올 때 키보드가 내려가지 않게)
 { const draw = render;
   render = function () {
