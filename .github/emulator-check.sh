@@ -133,6 +133,25 @@ adb exec-out screencap -p > emu-out/8-notification.png
 adb shell cmd statusbar collapse
 adb shell dumpsys notification --noredact | grep -A40 "pkg=com.mongle.couple" > emu-out/notif.txt || true
 grep -q "100일" emu-out/notif.txt && echo "기념일 알림: 뜸" || { echo "기념일 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
+# 기념일 3일 전 알림 → 누르면 그날 열리는 편지 쓰기가 열리는지
+adb shell am kill com.mongle.couple; sleep 2
+D3=$(date -u -d "+3 days" +%F)
+STATE3="{\"code\":\"TEST01\",\"you\":\"민수\",\"since\":\"2026-09-08\",\"days\":[{\"d\":\"$D3\",\"n\":\"200일\"}]}"
+ESC3=$(printf '%s' "$STATE3" | sed 's/&/\&amp;/g; s/"/\&quot;/g; s/</\&lt;/g')
+printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"state\">%s</string>\n</map>\n" "$ESC3" > emu-out/mongle3.xml
+adb push emu-out/mongle3.xml /data/local/tmp/mongle3.xml
+adb shell run-as com.mongle.couple cp /data/local/tmp/mongle3.xml shared_prefs/mongle.xml
+adb shell cmd jobscheduler run -f com.mongle.couple 1 || true
+sleep 10
+adb shell dumpsys notification --noredact | grep -E "android.title|android.text" > emu-out/notif3.txt || true
+grep -q "3일 남았어요" emu-out/notif3.txt && echo "3일 전 알림: 뜸" || { echo "3일 전 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
+adb shell cmd statusbar expand-notifications; sleep 3
+tap_text "3일 남았어요" || true; sleep 12
+adb shell dumpsys window | grep mCurrentFocus || true
+adb exec-out screencap -p > emu-out/8b-after-anniv-tap.png
+adb shell cmd statusbar collapse
+adb logcat -d -s mongle-web | grep -c "letter deep link" | sed "s/^/편지 쓰기 이동 신호: /" || true
+adb shell input keyevent KEYCODE_HOME; sleep 2
 # 위젯 제공자가 등록돼 있는지, 예약 작업이 걸렸는지
 adb shell dumpsys appwidget | grep -i -A3 "mongle" > emu-out/appwidget.txt || true
 adb shell dumpsys jobscheduler | grep -i -B2 -A12 "com.mongle.couple" > emu-out/jobs.txt || true
