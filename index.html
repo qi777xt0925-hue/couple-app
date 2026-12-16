@@ -186,6 +186,7 @@
   .pagetitle { font-size: 22px; font-weight: 800; padding-top: 4px; }
   .tabbar { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 430px; display: flex; background: rgba(255,255,255,.96); backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); z-index: 10; }
   body.kb .tabbar { display: none; }
+  @media (pointer: coarse) { input[type=date].empty::before { content: '눌러서 날짜 고르기'; color: #c9b3aa; } }   /* 폰에서는 빈 날짜 칸이 그냥 빈칸으로 보인다 */
   .tabbar button { flex: 1; background: none; padding: 8px 0 4px; font-size: 11.5px; font-weight: 700; color: #c4b0a6; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
   .tabbar button span { font-size: 22px; filter: grayscale(1) opacity(.55); transition: filter .15s, transform .15s; }
   .tabbar button.on { color: var(--peach-deep); }
@@ -1237,8 +1238,8 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div style="font-size:17px;font-weight:800;margin-bottom:8px">우리 정보</div>
       <div class="field"><label>내 이름</label><input id="pfMe" maxlength="8" placeholder="애칭도 좋아요" value="${esc3(S.myName)}"></div>
       ${linked() ? '' : `<div class="field"><label>상대 이름</label><input id="pfYou" maxlength="8" placeholder="애칭도 좋아요" value="${esc3(S.yourName)}"></div>`}
-      <div class="field"><label>처음 만난 날</label><input id="pfSince" type="date" max="${today()}" value="${S.since || ''}"></div>
-      <div class="field"><label>내 생일</label><input id="pfBd" type="date" max="${today()}" value="${S.bdMe || ''}"></div>
+      <div class="field"><label>처음 만난 날</label><input id="pfSince" type="date" class="${S.since ? '' : 'empty'}" oninput="this.classList.toggle('empty', !this.value)" max="${today()}" value="${S.since || ''}"></div>
+      <div class="field"><label>내 생일</label><input id="pfBd" type="date" class="${S.bdMe ? '' : 'empty'}" oninput="this.classList.toggle('empty', !this.value)" max="${today()}" value="${S.bdMe || ''}"></div>
       <div class="small" style="margin-top:8px">처음 만난 날을 적으면 D+일과 100일·주년을 세어 줘요.</div>
       <div class="row" style="margin-top:16px"><button class="btn small" onclick="saveProfileSheet()">저장</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
   } else if (sheet && sheet.draw) {
