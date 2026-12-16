@@ -2,6 +2,10 @@ name: emulator
 # 에뮬레이터(안드로이드 15)에 시험용 APK를 깔고 실제로 켜 본다: 켜자마자 죽지 않는지, 화면이 가려지지 않는지 그림으로 남긴다
 on:
   workflow_dispatch:
+    inputs:
+      share:
+        description: '초대·상대 알림까지 점검(서버에 시험 문서가 생김): 1'
+        default: ''
   push:
     paths: ['android/**', '.github/workflows/emulator.yml', '.github/emulator-check.sh', '.github/doodle.py']
 jobs:
@@ -23,6 +27,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHARE_CHECK: ${{ inputs.share }}
         with:
           api-level: 35
           target: google_apis

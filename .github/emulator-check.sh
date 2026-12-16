@@ -44,6 +44,23 @@ if [ "${SHARE_CHECK:-}" = 1 ] && tap_text "초대 보내고"; then
   adb shell dumpsys window | grep -i "mCurrentFocus" > emu-out/share-focus.txt || true
   cat emu-out/share-focus.txt
   grep -qi "mongle" emu-out/share-focus.txt || { adb shell input keyevent KEYCODE_BACK; sleep 3; }
+  # 상대가 들어와 한마디를 남기고 질문에 답하면, 앱을 열지 않아도 알림이 오는지(서버를 거치는 진짜 경로)
+  sleep 4; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am kill com.mongle.couple; sleep 2
+  CODE=$(adb shell run-as com.mongle.couple cat shared_prefs/mongle.xml | grep -o 'code&quot;:&quot;[A-Z0-9]*' | grep -o '[A-Z0-9]*$' | head -1)
+  echo "초대 코드 길이: ${#CODE}"
+  if [ -n "$CODE" ] && node .github/partner.mjs "$CODE" "$(adb shell date +%Y-%m-%d | tr -d '\r')"; then
+    adb shell cmd jobscheduler run -f com.mongle.couple 1 || true
+    sleep 15
+    adb shell cmd statusbar expand-notifications; sleep 3
+    adb exec-out screencap -p > emu-out/3a4-partner-notifications.png
+    adb shell cmd statusbar collapse
+    adb shell dumpsys notification --noredact | grep -E "android.title|android.text" > emu-out/partner-notif.txt || true
+    cat emu-out/partner-notif.txt
+    grep -q "한마디를 남겼어요" emu-out/partner-notif.txt && echo "한마디 알림: 뜸" || { echo "한마디 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
+    grep -q "오늘의 질문에 답했어요" emu-out/partner-notif.txt && echo "질문 알림: 뜸" || { echo "질문 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
+  else NOTIF_FAIL=1; fi
+  adb shell am start -W -n com.mongle.couple/.MainActivity; sleep 12
+  adb exec-out screencap -p > emu-out/3a5-after-partner.png
 fi
 # 위젯 추가하기 → 시스템의 추가 창이 뜨는지 → 자동으로 추가 → 홈 화면에 놓인 위젯
 tap_text "위젯 추가하기" || adb shell input tap 204 1855; sleep 5
