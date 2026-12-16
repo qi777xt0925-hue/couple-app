@@ -110,7 +110,8 @@ public class Refresh extends JobService {
             }
         }
         nudges(c, s, shared, uid, today);
-        if (heartT > Store.prefs(c).getLong("heartT", 0)) {            // 내가 남긴 글에 상대가 하트를 눌렀다
+        if (!Store.prefs(c).contains("heartT")) Store.prefs(c).edit().putLong("heartT", heartT).apply();   // 설치 직후에는 예전 하트로 알리지 않는다
+        else if (heartT > Store.prefs(c).getLong("heartT", 0)) {            // 내가 남긴 글에 상대가 하트를 눌렀다
             Store.prefs(c).edit().putLong("heartT", heartT).apply();
             post(c, 4, s.optString("you", "상대") + " 님이 하트를 눌렀어요 ❤️", "내가 남긴 한마디를 봤어요");
         }
