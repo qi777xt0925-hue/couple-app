@@ -112,7 +112,12 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (saved != null) web.restoreState(saved); else web.loadUrl(startUrl(getIntent()));
+        String start = startUrl(getIntent());
+        if (saved != null) {
+            web.restoreState(saved);
+            // 시스템이 앱을 정리했다가 되살린 경우에도, 알림을 눌러 온 것이면 그 자리(#qa, #letter=…)로 간다
+            if (start.contains("#")) web.loadUrl(start);
+        } else web.loadUrl(start);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
