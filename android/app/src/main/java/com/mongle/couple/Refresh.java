@@ -74,6 +74,7 @@ public class Refresh extends JobService {
     private static void check(Context c) throws Exception {
         JSONObject s = Store.state(c);
         String code = s.optString("code"), uid = s.optString("uid"), rt = s.optString("rt"), key = s.optString("key"), project = s.optString("project");
+        LetterWidget.updateAll(c);                            // 인터넷이 안 돼도 D+일과 "오늘/어제"는 날짜에 맞게 다시 그린다
         dayNudge(c, s);                                       // 기념일·생일은 연결 전에도 알린다
         if (code.isEmpty() || uid.isEmpty() || rt.isEmpty() || key.isEmpty()) return;
 

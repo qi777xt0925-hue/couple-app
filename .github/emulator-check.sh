@@ -32,6 +32,26 @@ adb shell input tap 405 2270; sleep 3
 adb exec-out screencap -p > emu-out/5-tab2.png
 adb shell input tap 675 2270; sleep 3
 adb exec-out screencap -p > emu-out/6-tab3.png
+# 연결된 상태를 흉내 낸다: 받은 한마디 + 오늘이 기념일 → 위젯이 그 글을 보여 주고, 기념일 알림이 뜨는지
+adb shell input keyevent KEYCODE_HOME; sleep 3
+adb shell am kill com.mongle.couple; sleep 2
+T=$(adb shell date +%Y-%m-%d | tr -d '\r')
+NOW=$(( $(date +%s) * 1000 ))
+STATE="{\"code\":\"TEST01\",\"you\":\"민수\",\"since\":\"2026-09-08\",\"w\":{\"id\":1,\"t\":$NOW,\"text\":\"오늘도 고생했어 🫶\",\"n\":1},\"days\":[{\"d\":\"$T\",\"n\":\"100일\"}]}"
+ESC=$(printf '%s' "$STATE" | sed 's/&/\&amp;/g; s/"/\&quot;/g; s/</\&lt;/g')
+printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"state\">%s</string>\n</map>\n" "$ESC" > emu-out/mongle.xml
+adb push emu-out/mongle.xml /data/local/tmp/mongle.xml
+adb shell run-as com.mongle.couple cp /data/local/tmp/mongle.xml shared_prefs/mongle.xml
+adb shell cmd jobscheduler run -f com.mongle.couple 1 > emu-out/job-run-linked.txt 2>&1 || true
+sleep 10
+adb exec-out screencap -p > emu-out/7-home-page-a.png
+adb shell input swipe 200 1200 900 1200 200; sleep 3
+adb exec-out screencap -p > emu-out/7-home-page-b.png
+adb shell cmd statusbar expand-notifications; sleep 3
+adb exec-out screencap -p > emu-out/8-notification.png
+adb shell cmd statusbar collapse
+adb shell dumpsys notification --noredact | grep -A40 "pkg=com.mongle.couple" > emu-out/notif.txt || true
+grep -q "100일" emu-out/notif.txt && echo "기념일 알림: 뜸" || { echo "기념일 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
 # 위젯 제공자가 등록돼 있는지, 예약 작업이 걸렸는지
 adb shell dumpsys appwidget | grep -i -A3 "mongle" > emu-out/appwidget.txt || true
 adb shell dumpsys jobscheduler | grep -i -B2 -A12 "com.mongle.couple" > emu-out/jobs.txt || true
@@ -44,4 +64,5 @@ grep -n "FATAL EXCEPTION" -A25 emu-out/logcat.txt > emu-out/crash.txt || true
 adb shell pidof com.mongle.couple > emu-out/pid.txt || true
 echo "pid: $(cat emu-out/pid.txt)"; echo "crash lines: $(wc -l < emu-out/crash.txt)"
 if grep -q "com.mongle.couple" emu-out/crash.txt; then echo "앱이 죽었습니다"; cat emu-out/crash.txt; exit 1; fi
+[ -z "${NOTIF_FAIL:-}" ] || exit 1
 [ -s emu-out/pid.txt ] || { echo "앱이 실행 중이 아닙니다"; exit 1; }
