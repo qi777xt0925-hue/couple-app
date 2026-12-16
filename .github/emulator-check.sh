@@ -51,8 +51,8 @@ if [ "${SHARE_CHECK:-}" = 1 ] && tap_text "초대 보내고"; then
   echo "초대 코드 길이: ${#CODE}"
   if [ -n "$CODE" ] && node .github/partner.mjs "$CODE" "$(adb shell date +%Y-%m-%d | tr -d '\r')"; then
     # 확인 작업을 돌리기 전: 뒤에 살아 있는 앱이 소식을 받아 스스로 알림을 띄우는지
-    sleep 20
-    adb shell dumpsys notification --noredact | grep -q "한마디를 남겼어요" && echo "뒤에 둔 채(작업 전) 한마디 알림: 뜸" || echo "뒤에 둔 채(작업 전) 한마디 알림: 아직 없음"
+    LIVE=""; for i in 1 2 3 4 5 6 7 8 9; do sleep 10; if adb shell dumpsys notification --noredact | grep -q "한마디를 남겼어요"; then LIVE=$((i*10)); break; fi; done
+    [ -n "$LIVE" ] && echo "뒤에 둔 채(작업 전) 한마디 알림: ${LIVE}초 안에 뜸" || echo "뒤에 둔 채(작업 전) 한마디 알림: 90초 동안 없음"
     adb shell pidof com.mongle.couple | sed "s/^/앱 프로세스: /" || echo "앱 프로세스: 없음"
     adb shell cmd jobscheduler run -f com.mongle.couple 1 || true
     sleep 15
