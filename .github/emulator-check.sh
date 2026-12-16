@@ -48,6 +48,17 @@ adb exec-out screencap -p > emu-out/7-home-page-a.png
 adb shell input swipe 900 1200 200 1200 200; sleep 3
 adb exec-out screencap -p > emu-out/7-home-page-b.png
 adb shell dumpsys appwidget > emu-out/appwidget-all.txt || true
+# 낙서를 받은 상태: 위젯에 그림이 그려지는지
+adb shell am kill com.mongle.couple; sleep 2
+IMG=$(convert -size 240x240 xc:none -fill none -stroke '#e8775a' -strokewidth 12 -draw 'path "M 120,200 C 20,120 60,40 120,90 C 180,40 220,120 120,200 Z"' png:- | base64 -w0)
+STATE2="{\"code\":\"TEST01\",\"you\":\"민수\",\"since\":\"2026-09-08\",\"w\":{\"id\":2,\"t\":$NOW,\"text\":\"낙서\",\"n\":1,\"img\":\"$IMG\"}}"
+ESC2=$(printf '%s' "$STATE2" | sed 's/&/\&amp;/g; s/"/\&quot;/g; s/</\&lt;/g')
+printf "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name=\"state\">%s</string>\n</map>\n" "$ESC2" > emu-out/mongle2.xml
+adb push emu-out/mongle2.xml /data/local/tmp/mongle2.xml
+adb shell run-as com.mongle.couple cp /data/local/tmp/mongle2.xml shared_prefs/mongle.xml
+adb shell cmd jobscheduler run -f com.mongle.couple 1 || true
+sleep 10
+adb exec-out screencap -p > emu-out/9-widget-doodle.png
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > emu-out/8-notification.png
 adb shell cmd statusbar collapse
