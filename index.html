@@ -157,6 +157,8 @@
   .cal .d.has:after { content: ""; position: absolute; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--peach-deep); }
   .cal .d.sel { background: var(--peach); color: #fff; }
   .cal .d.sel.has:after { background: #fff; }
+  .cal .d.anv:before { content: "♥"; position: absolute; top: 1px; right: 4px; font-size: 9px; color: var(--peach-deep); }   /* 기념일·생일 */
+  .cal .d.sel.anv:before { color: #fff; }
 
   /* 코스 */
   .course { margin-top: 12px; border: 2px solid var(--peach-soft); animation: up .35s ease; }
@@ -1102,16 +1104,17 @@ function render() {
   // 달력
   $('calTitle').textContent = `${cal.y}년 ${cal.m + 1}월`;
   const first = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
-  const has = new Set(S.plans.map(p => p.date));
+  const has = new Set(S.plans.map(p => p.date)), anv = {};
+  annivList().forEach(a => { anv[a.date] = anv[a.date] ? anv[a.date] + ' · ' + a.name : a.name; });
   let h = ['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="small">${d}</div>`).join('') + '<div></div>'.repeat(first);
   for (let d = 1; d <= days; d++) {
     const ds = fmt(new Date(cal.y, cal.m, d));
-    h += `<div class="d${has.has(ds) ? ' has' : ''}${ds === S.date ? ' sel' : ''}${ds === t ? ' today' : ''}${ds < t ? ' past' : ''}" onclick="pickDay('${ds}')">${d}</div>`;
+    h += `<div class="d${has.has(ds) ? ' has' : ''}${anv[ds] ? ' anv' : ''}${ds === S.date ? ' sel' : ''}${ds === t ? ' today' : ''}${ds < t ? ' past' : ''}" onclick="pickDay('${ds}')">${d}</div>`;
   }
   $('cal').innerHTML = h;
   $('weather').textContent = weatherText();
   const dayPlans = S.plans.filter(p => p.date === S.date).length;
-  $('dayInfo').innerHTML = `<div class="row" style="margin-top: 12px;align-items:center"><span class="small" style="flex:1"><b style="color:var(--ink);font-size:14px">${md(S.date)}(${dow(S.date)})</b>${dayPlans ? ' · 데이트 ' + dayPlans + '개 잡힘' : ' · 아직 약속 없음'}</span><button class="btn small" style="flex:none;padding: 12px 16px" onclick="go('course')">이 날 코스 짜기</button></div>`;
+  $('dayInfo').innerHTML = `<div class="row" style="margin-top: 12px;align-items:center"><span class="small" style="flex:1"><b style="color:var(--ink);font-size:14px">${md(S.date)}(${dow(S.date)})</b>${anv[S.date] ? ` · <b style="color:var(--peach-deep)">${esc3(anv[S.date])}</b>` : ''}${dayPlans ? ' · 데이트 ' + dayPlans + '개 잡힘' : ' · 아직 약속 없음'}</span><button class="btn small" style="flex:none;padding: 12px 16px" onclick="go('course')">이 날 코스 짜기</button></div>`;
   // 날짜 띠: 오늘부터 14일 (예보가 나오는 범위)
   const strip = [];
   for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() + i); strip.push(fmt(d)); }
