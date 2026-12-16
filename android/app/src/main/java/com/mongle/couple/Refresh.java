@@ -92,10 +92,10 @@ public class Refresh extends JobService {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         JSONArray arr = shared.optJSONObject("letters") == null ? null : shared.getJSONObject("letters").getJSONObject("arrayValue").optJSONArray("values");
         JSONObject best = null;
-        long bestT = -1;
+        long bestT = -1, heartT = 0;
         for (int i = 0; arr != null && i < arr.length(); i++) {
             JSONObject f = arr.getJSONObject(i).getJSONObject("mapValue").getJSONObject("fields");
-            if (uid.equals(str(f, "by"))) continue;
+            if (uid.equals(str(f, "by"))) { if (f.optJSONObject("heart") != null && f.getJSONObject("heart").optBoolean("booleanValue")) heartT = Math.max(heartT, num(f, "t")); continue; }
             String open = str(f, "open");
             if (!open.isEmpty() && open.compareTo(today) > 0) continue;     // 아직 잠긴 편지
             long t = num(f, "t");
@@ -110,6 +110,10 @@ public class Refresh extends JobService {
             }
         }
         nudges(c, s, shared, uid, today);
+        if (heartT > Store.prefs(c).getLong("heartT", 0)) {            // 내가 남긴 글에 상대가 하트를 눌렀다
+            Store.prefs(c).edit().putLong("heartT", heartT).apply();
+            post(c, 4, s.optString("you", "상대") + " 님이 하트를 눌렀어요 ❤️", "내가 남긴 한마디를 봤어요");
+        }
         if (best == null) { s.remove("w"); Store.saveState(c, s); LetterWidget.updateAll(c); return; }
 
         long id = num(best, "id");

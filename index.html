@@ -90,6 +90,10 @@
   .intro .btn { width: 100%; max-width: 320px; flex: none; }
   .intro .skip { margin-top: 8px; padding: 12px 24px; font-size: 13px; color: var(--sub); background: none; border: 0; text-decoration: underline; cursor: pointer; font-family: inherit; }
   /* 오늘의 편지: 나중에 폰 홈 화면 위젯이 될 모양 그대로 */
+  .wgwrap { position: relative; }
+  .wgwrap .hb { position: absolute; right: 12px; bottom: 12px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.22); font-size: 22px; cursor: pointer; }
+  .wgwrap .hb.on { background: #fff; }
+  .wgwrap .wg { padding-right: 68px; }
   .wg { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; font: inherit; color: #fff; cursor: pointer; border: 0; margin-top: 12px; padding: 16px 16px; border-radius: 26px; background: linear-gradient(135deg, #f7ab8c, #e9825f); box-shadow: 0 10px 24px rgba(233,130,95,.32); }
   .wg img { width: 62px; height: 62px; flex: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.15)); }
   .wg .k { font-size: 11.5px; font-weight: 700; opacity: .9; display: flex; gap: 8px; align-items: center; }
@@ -885,6 +889,12 @@ function sendNote() {
   S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: '', read: false, n: 1 }).slice(-80);
   addLog('한마디를 남겼어 💬'); noteDraft = ''; wgHtml = ''; hearts(2); render();
 }
+// 받은 한마디·낙서에 하트 한 번: 글을 안 써도 '봤어'를 돌려줄 수 있다
+function heartIt(id) {
+  const l = S.letters.find(x => x.id === id);
+  if (!l || mineL(l) || l.heart) return;
+  l.heart = true; l.read = true; addLog('하트를 눌렀어 ❤️'); wgHtml = ''; hearts(5); save(); render();
+}
 function readLetter(id) {
   const l = S.letters.find(x => x.id === id); if (!l || (lockedL(l) && !mineL(l))) return;
   if (!mineL(l) && !l.read) l.read = true;
@@ -1092,13 +1102,13 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     const w = got.filter(l => !lockedL(l)).slice(-1)[0], pic = `<img src="img/${level()}.png" alt="">`;
     const ago = t => { const d = Math.round((new Date(today()) - new Date(fmt(new Date(t)))) / 864e5); return d <= 0 ? '오늘' : d === 1 ? '어제' : d + '일 전'; };
     const kind = w && ddOk(w) ? '낙서' : w && w.n ? '한마디' : '편지', isNew = w && !w.read;
-    const mine = S.letters.filter(l => mineL(l) && l.n).slice(-1)[0];
+    const mine = S.letters.filter(l => mineL(l) && l.n).slice(-1)[0], hearted = S.letters.filter(l => mineL(l) && l.heart).length;
     const html = (w
-      ? `<button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div>${ddOk(w) ? `<img class="dd" src="${w.img}" alt="낙서">` : `<div class="t">${esc3(w.text)}</div>`}<div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button>`
+      ? `<div class="wgwrap"><button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div>${ddOk(w) ? `<img class="dd" src="${w.img}" alt="낙서">` : `<div class="t">${esc3(w.text)}</div>`}<div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button><button class="hb ${w.heart ? 'on' : ''}" onclick="heartIt(${w.id})" aria-label="하트 보내기">${w.heart ? '❤️' : '🤍'}</button></div>`
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
       + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
       + `<div class="quick">${QUICK.map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
-      + (mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.read ? '읽었어요' : '아직 안 읽었어요'}</div>` : '');
+      + (mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.heart ? `${ga(yn())} ❤️ 눌렀어요` : mine.read ? '읽었어요' : '아직 안 읽었어요'}${hearted > 1 ? ` · 받은 하트 ${hearted}개` : ''}</div>` : '');
     if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
   }
@@ -1327,8 +1337,8 @@ function applyRemote(sh) {
   S.name = sh.name; if (sh.since) S.since = sh.since; else if (S.since) schedulePush(); S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
   if ((sh.names || {})[p]) S.yourName = sh.names[p];
-  { const m = new Map(); (sh.letters || []).concat(S.letters.map(l => l.by === 'me' ? { ...l, by: uid } : l)).forEach(l => { const o = m.get(l.id); m.set(l.id, o ? { ...o, read: o.read || l.read } : l); });
-    const merged = [...m.values()].sort((a, b) => a.t - b.t).slice(-80), lost = merged.length !== (sh.letters || []).length || merged.some((l, i) => l.read !== sh.letters[i].read);
+  { const m = new Map(); (sh.letters || []).concat(S.letters.map(l => l.by === 'me' ? { ...l, by: uid } : l)).forEach(l => { const o = m.get(l.id); m.set(l.id, o ? { ...o, read: o.read || l.read, ...(o.heart || l.heart ? { heart: true } : {}) } : l); });
+    const merged = [...m.values()].sort((a, b) => a.t - b.t).slice(-80), lost = merged.length !== (sh.letters || []).length || merged.some((l, i) => l.read !== sh.letters[i].read || !!l.heart !== !!sh.letters[i].heart);
     S.letters = merged; if (lost) schedulePush(); }
   if (sh.qaLog) S.qaLog = sh.qaLog; if (sh.qaPaid) S.qaPaid = sh.qaPaid;
   if (sh.qa && sh.qa.date === today()) { const mine = qaToday().mine; S.qa = { date: sh.qa.date, mine: (sh.qa.a || {})[uid] || mine, yours: (sh.qa.a || {})[p] || '' }; qaSettle(); if (mine && !(sh.qa.a || {})[uid]) schedulePush(); }   // 동시에 답해서 내 답이 덮였으면 다시 올린다
