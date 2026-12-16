@@ -62,11 +62,14 @@ if [ "${SHARE_CHECK:-}" = 1 ] && tap_text "초대 보내고"; then
     grep -q "오늘의 질문에 답했어요" emu-out/partner-notif.txt && echo "질문 알림: 뜸" || { echo "질문 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
     # 질문 알림을 실제로 눌러서 오늘의 질문 칸으로 가는지 (묶여 있으면 첫 탭은 펼치기)
     adb shell cmd statusbar expand-notifications; sleep 3
+    adb shell input tap 945 643; sleep 3      # 묶음 펼치기
+    adb exec-out screencap -p > emu-out/3a6a-expanded.png
     tap_text "질문에 답했어요" || true; sleep 4
     adb shell dumpsys window | grep mCurrentFocus | grep -q mongle || { tap_text "질문에 답했어요" || true; sleep 4; }
     sleep 8
     adb shell dumpsys window | grep mCurrentFocus > emu-out/qa-tap-focus.txt || true; cat emu-out/qa-tap-focus.txt
     adb exec-out screencap -p > emu-out/3a6-after-qa-tap.png
+    adb logcat -d -s mongle-web | grep -c "qa deep link" | sed "s/^/질문 칸 이동 신호: /" || true
     adb shell cmd statusbar collapse
   else NOTIF_FAIL=1; fi
   adb shell am start -W -n com.mongle.couple/.MainActivity; sleep 12

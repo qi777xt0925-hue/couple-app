@@ -1624,7 +1624,11 @@ function fromHash() {
   if (location.hash !== '#qa') return;
   history.replaceState(null, '', location.pathname + location.search);
   if (!S.introSeen) return;
-  go('home'); setTimeout(() => { const el = $('daily'); if (el) { el.scrollIntoView({ block: 'center' }); } }, 300);
+  console.log('qa deep link');
+  go('home');
+  let moved = false; const stop = () => { moved = true; };              // 앱을 새로 켠 직후에는 위쪽 내용이 늦게 채워져 자리가 밀린다 → 몇 번 다시 맞춘다(손으로 움직이면 그만)
+  addEventListener('touchstart', stop, { once: true, passive: true }); addEventListener('wheel', stop, { once: true, passive: true });
+  [300, 1500, 3500].forEach(ms => setTimeout(() => { const el = $('daily'); if (el && !moved && tab === 'home') el.scrollIntoView({ block: 'center' }); }, ms));
 }
 window.addEventListener('hashchange', fromHash); fromHash();
 loadWeather();
