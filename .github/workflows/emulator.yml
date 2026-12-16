@@ -3,7 +3,7 @@ name: emulator
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', '.github/workflows/emulator.yml']
+    paths: ['android/**', '.github/workflows/emulator.yml', '.github/emulator-check.sh']
 jobs:
   run:
     runs-on: ubuntu-latest
