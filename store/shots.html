@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>스토어 화면 만들기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  /* 플레이스토어 휴대전화 스크린샷 1080x1920. shots.mjs 가 ?s=1..6 으로 한 장씩 찍는다 */
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; font-family: Pretendard, "Malgun Gothic", sans-serif; }
+  body { background: linear-gradient(160deg, #fff1e8, #ffd0b8); color: #4a3730; }
+  .cap { position: absolute; left: 80px; right: 80px; top: 110px; }
+  .cap small { display: block; font-size: 40px; font-weight: 700; color: #e9825f; margin-bottom: 16px; }
+  .cap b { display: block; font-size: 84px; font-weight: 800; line-height: 1.22; letter-spacing: -.02em; word-break: keep-all; }
+  .phone { position: absolute; left: 50%; top: 470px; width: 360px; height: 600px; margin-left: -180px; transform: scale(2.35); transform-origin: top center; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 6px #4a3730, 0 14px 30px rgba(120, 70, 50, .28); background: #fff7f1; }
+  .phone iframe { width: 360px; height: 600px; border: 0; display: block; }
+  .home { width: 360px; height: 600px; background: linear-gradient(180deg, #8fb7e8, #f2c4b6 70%, #ffe1cf); padding: 44px 16px; box-sizing: border-box; }
+  .home .clock { color: #fff; font-size: 54px; font-weight: 300; text-align: center; } .home .date { color: #fff; text-align: center; font-size: 14px; margin-bottom: 28px; }
+  .w { display: flex; gap: 12px; align-items: center; border-radius: 26px; padding: 16px; background: linear-gradient(135deg, #f7ab8c, #e9825f); color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.18); margin-bottom: 16px; }
+  .w img.p { width: 58px; height: 58px; } .w .k { font-size: 11px; font-weight: 700; opacity: .9; } .w .t { font-size: 15px; font-weight: 700; line-height: 1.4; margin: 2px 0; } .w .f { font-size: 11px; opacity: .85; }
+  .icons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 14px; margin-top: 26px; } .icons i { aspect-ratio: 1; border-radius: 18px; background: rgba(255,255,255,.55); }
+</style></head><body>
+<div class="cap"><small id="k"></small><b id="h"></b></div>
+<div class="phone" id="phone"></div>
+<script>
+const n = +new URLSearchParams(location.search).get('s') || 1;
+const d = k => { const x = new Date(); x.setDate(x.getDate() + k); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+function heart() {   // 낙서 예시: 흰 선 하트
+  const c = document.createElement('canvas'); c.width = c.height = 240; const x = c.getContext('2d');
+  x.lineWidth = 9; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#fff';
+  x.beginPath(); x.moveTo(120, 200); x.bezierCurveTo(20, 130, 40, 40, 120, 90); x.bezierCurveTo(200, 40, 220, 130, 120, 200); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(95, 112, 6, 0, 7); x.fill(); x.beginPath(); x.arc(145, 112, 6, 0, 7); x.fill(); x.beginPath(); x.arc(120, 128, 16, .3, 2.84); x.stroke();
+  return c.toDataURL('image/png');
+}
+const base = `Object.assign(S, { introSeen: true, guideOff: true, myName: '효정', yourName: '민수', since: '${d(-91)}' });`;
+const note = (t, text, extra = '') => `{ id: ${t}, t: Date.now() - ${t}, by: 'other', text: '${text}', open: '', read: true, n: 1 ${extra} }`;
+const SCENES = {
+  1: ['한마디', '하루 한마디가\n상대 화면 맨 위에', base + `S.letters = [${note(3600e3, '오늘 점심 뭐 먹었어? 보고 싶다 🥺')}]; render();`],
+  2: ['낙서', '손으로 그린 낙서도\n그대로 전해져요', base + `S.letters = [${note(600e3, '낙서', `, img: '${heart()}'`)}]; render();`],
+  3: ['데이트 코스', '날씨에 맞춰\n코스를 짜 줘요', base + `go('course'); buildCourse().then(() => setTimeout(() => { window.scrollTo(0, document.querySelector('#tab-course .petsay').offsetTop - 16); parent.done(); }, 1200));`, true],
+  4: ['오늘의 질문', '매일 질문 하나\n둘 다 답해야 보여요', base + `S.qa = { date: today(), mine: '"오늘도 수고했어" 라고 해 줬을 때', yours: '아프다니까 약 사 들고 와 줬을 때' }; S.qaLog = [1,2,3,4].map(i => ({ date: fmt(new Date(Date.now() - i * 864e5)), q: '', a: {} })); render(); window.scrollTo(0, document.getElementById('daily').offsetTop - 16);`],
+  5: ['달력', '잡은 데이트는\n달력에 차곡차곡', base + `S.plans = [{ id: 1, date: '${d(3)}', time: '12:00~16:00', area: '성수동', mode: 'walk', done: false, stops: [{ name: '파스타 가게', url: '#', at: 12 }, { name: '보드게임 카페', url: '#', at: 13.5 }, { name: '디저트 카페', url: '#', at: 15 }] }, { id: 2, date: '${d(-6)}', time: '17:00~21:00', area: '연남동', mode: 'walk', done: true, feel: '😍', memo: '비 와서 더 좋았던 날', stops: [{ name: '우동집', url: '#', at: 17 }, { name: '전시', url: '#', at: 18.5 }] }]; go('cal'); pickCalDay && 0; render(); window.scrollTo(0, 330);`],
+};
+window.done = () => { document.title = 'ready'; };
+if (n === 6) {
+  k.textContent = '홈 화면 위젯'; h.innerText = '앱을 안 열어도\n위젯에 바로';
+  phone.innerHTML = `<div class="home"><div class="clock">10:48</div><div class="date">12월 17일 목요일</div>
+    <div class="w"><img class="p" src="../img/3.png"><div style="flex:1"><div class="k">오늘의 한마디</div><div class="t">퇴근하고 전화할게! 오늘도 화이팅 💪</div><div class="f">오늘 · 민수 · D+92</div></div></div>
+    <div class="w"><img class="p" src="../img/3.png"><div style="flex:1"><div class="k">오늘의 낙서</div><div class="t">민수의 낙서</div><div class="f">오늘 · 민수 · D+92</div></div><img src="${heart()}" style="width:84px;height:84px"></div>
+    <div class="icons">${'<i></i>'.repeat(8)}</div></div>`;
+  done();
+} else {
+  const [kk, hh, code, self] = SCENES[n]; k.textContent = kk; h.innerText = hh;
+  localStorage.setItem('couple-pet-v4', JSON.stringify({ introSeen: true }));
+  const f = document.createElement('iframe'); f.src = '../index.html'; phone.appendChild(f);
+  f.onload = () => setTimeout(() => { f.contentWindow.eval(code); if (!self) setTimeout(done, 800); }, 1500);
+}
+</script></body></html>
