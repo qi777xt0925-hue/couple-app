@@ -31,7 +31,7 @@ import java.util.Locale;
  * 웹앱이 넘겨 준 로그인 정보(갱신 토큰)로 Firestore 를 직접 읽는다. 푸시(FCM)가 아니라서 즉시는 아니다.
  */
 public class Refresh extends JobService {
-    private static final int PERIODIC = 1, ONCE = 2;
+    private static final int PERIODIC = 1, ONCE = 2, FAST = 3;
 
     static void schedule(Context c) {
         try { scheduleInner(c); } catch (Exception ignored) {}   // 예약이 안 돼도 앱은 열려야 한다
@@ -45,6 +45,24 @@ public class Refresh extends JobService {
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
+    }
+
+    /**
+     * 앱을 막 쓰고 나간 뒤 30분은 답장이 올 가능성이 높다 → 그동안은 1~2분마다 확인한다.
+     * 푸시가 아니라서 평소에는 15분 간격인데, 주고받는 중에 답장 알림이 15분 늦으면 대화가 끊긴다.
+     */
+    static void fast(Context c, boolean start) {
+        try {
+            android.content.SharedPreferences p = Store.prefs(c);
+            if (start) p.edit().putLong("fastUntil", System.currentTimeMillis() + 30 * 60 * 1000L).apply();
+            else if (System.currentTimeMillis() > p.getLong("fastUntil", 0)) return;
+            JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            long wait = start ? 60 * 1000L : 2 * 60 * 1000L;
+            js.schedule(new JobInfo.Builder(FAST, new ComponentName(c, Refresh.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setMinimumLatency(wait).setOverrideDeadline(wait + 30 * 1000L)
+                    .build());
+        } catch (Exception ignored) {}
     }
 
     static void runNow(Context c) {
@@ -62,7 +80,8 @@ public class Refresh extends JobService {
     @Override
     public boolean onStartJob(final JobParameters p) {
         new Thread(() -> {
-            try { check(getApplicationContext()); } catch (Exception ignored) {}
+            try { if (p.getJobId() != FAST || !MainActivity.front) check(getApplicationContext()); } catch (Exception ignored) {}
+            if (p.getJobId() == FAST && !MainActivity.front) fast(getApplicationContext(), false);
             jobFinished(p, false);
         }).start();
         return true;

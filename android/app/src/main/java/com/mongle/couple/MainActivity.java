@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
     static volatile boolean front = false;
 
     @Override
-    protected void onPause() { super.onPause(); front = false; }
+    protected void onPause() { super.onPause(); front = false; Refresh.fast(this, true); }
 
     @Override
     protected void onResume() {
