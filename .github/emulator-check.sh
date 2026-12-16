@@ -34,7 +34,7 @@ cat emu-out/keyboard.txt
 if grep -q "mInputShown=true" emu-out/keyboard.txt; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
 adb exec-out screencap -p > emu-out/3a-keyboard-closed.png
 # 한마디를 남기고 → 연결 전이라 뜨는 "초대 보내고 전하기" → 폰의 공유 창이 뜨는지
-tap_text "남기기"; sleep 4
+tap_text "남기기" || adb shell input keyevent KEYCODE_ENTER; sleep 4
 if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
 adb exec-out screencap -p > emu-out/3a2-note-left.png
 if tap_text "초대 보내고"; then
