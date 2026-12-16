@@ -93,6 +93,8 @@
   .wg .k i { font-style: normal; background: #fff; color: var(--peach-deep); border-radius: 999px; padding: 1px 7px; font-size: 10.5px; }
   .wg .t { font-size: 15.5px; font-weight: 700; line-height: 1.4; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
   .wg .f { font-size: 11.5px; opacity: .85; margin-top: 3px; }
+  .note { display: flex; gap: 6px; margin-top: 8px; }
+  .note input { flex: 1; min-width: 0; border: 1.5px solid var(--line); border-radius: 999px; padding: 10px 14px; font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
   .wg.empty { background: linear-gradient(135deg, #ffe6d9, #ffd3bf); color: var(--ink); box-shadow: var(--shadow); }
   .env { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff8ef; border: 1.5px solid #f0dcc2; border-radius: 16px; padding: 12px 14px; margin-top: 8px; font: inherit; cursor: pointer; color: var(--ink); }
   .env.new { background: #fff1f0; border-color: var(--peach); }
@@ -814,6 +816,13 @@ function sendLetter() {
   addLog(draft.open ? `${md(draft.open)}에 열리는 편지를 보냈어 💌` : '편지를 보냈어 💌');
   draft = { text: '', open: '' }; sheet = null; hearts(3); render();
 }
+// 한마디: 10초 만에 남기는 짧은 쪽지. 편지와 같은 길로 가되 n:1 로 표시하고, 상대 홈 맨 위 카드에 바로 뜬다
+let noteDraft = '', wgHtml = '';
+function sendNote() {
+  const text = noteDraft.trim().slice(0, 60); if (!text) return;
+  S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: '', read: false, n: 1 }).slice(-80);
+  addLog('한마디를 남겼어 💬'); noteDraft = ''; wgHtml = ''; hearts(2); render();
+}
 function readLetter(id) {
   const l = S.letters.find(x => x.id === id); if (!l || (lockedL(l) && !mineL(l))) return;
   if (!mineL(l) && !l.read) l.read = true;
@@ -970,13 +979,19 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
 
   // 홈: 편지함
   const got = S.letters.filter(l => !mineL(l)), unread = got.filter(l => !l.read && !lockedL(l)), nextD = S.plans.filter(p => !p.done && p.date > today()).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const row = l => `<button class="env ${!mineL(l) && !l.read && !lockedL(l) ? 'new' : ''}" onclick="readLetter(${l.id})"><span class="ic">${lockedL(l) ? '🔒' : !mineL(l) && !l.read ? '💌' : '✉️'}</span><div>${mineL(l) ? `${yn()}에게 보낸 편지` : `${ga(yn())} 보낸 편지`}<small>${lockedL(l) ? `${md(l.open)}에 열려요` : mineL(l) || l.read ? esc3(l.text.split('\n')[0]) : '아직 안 읽었어요'} · ${ago(l.t)}</small></div></button>`;
-  { // 오늘의 편지 (위젯 모양): 상대가 보낸, 열 수 있는 가장 최근 편지
+  const row = l => `<button class="env ${!mineL(l) && !l.read && !lockedL(l) ? 'new' : ''}" onclick="readLetter(${l.id})"><span class="ic">${lockedL(l) ? '🔒' : l.n ? '💬' : !mineL(l) && !l.read ? '💌' : '✉️'}</span><div>${mineL(l) ? `${yn()}에게 ${l.n ? '남긴 한마디' : '보낸 편지'}` : `${ga(yn())} ${l.n ? '남긴 한마디' : '보낸 편지'}`}<small>${lockedL(l) ? `${md(l.open)}에 열려요` : mineL(l) || l.read ? esc3(l.text.split('\n')[0]) : '아직 안 읽었어요'} · ${ago(l.t)}</small></div></button>`;
+  { // 오늘의 편지·한마디 (위젯 모양): 상대가 보낸, 열 수 있는 가장 최근 것
     const w = got.filter(l => !lockedL(l)).slice(-1)[0], pic = `<img src="img/${level()}.png" alt="">`;
     const ago = t => { const d = Math.round((new Date(today()) - new Date(fmt(new Date(t)))) / 864e5); return d <= 0 ? '오늘' : d === 1 ? '어제' : d + '일 전'; };
-    $('widget').innerHTML = w
-      ? `<button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 편지' : '최근 편지'}${w.read ? '' : '<i>NEW</i>'}</div><div class="t">${esc3(w.text)}</div><div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button>`
-      : `<button class="wg empty" onclick="openSheet({write:1})">${pic}<div><div class="k">오늘의 편지</div><div class="t">아직 받은 편지가 없어요</div><div class="f">먼저 한 줄 남겨 볼까요? ✏️</div></div></button>`;
+    const kind = w && w.n ? '한마디' : '편지', isNew = w && !w.read;
+    const mine = S.letters.filter(l => mineL(l) && l.n).slice(-1)[0];
+    const html = (w
+      ? `<button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div><div class="t">${esc3(w.text)}</div><div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button>`
+      : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
+      + `<div class="note"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button></div>`
+      + (mine ? `<div class="small" style="margin:6px 4px 0">내가 남긴 한마디: “${esc3(mine.text)}” · ${mine.read ? '읽었어요' : '아직 안 읽었어요'}</div>` : '');
+    if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
+    if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
   }
   const all = S.letters.slice().reverse();
   $('mail').innerHTML = `<h2>편지함${unread.length ? ` <span style="font-size:13px;color:var(--peach-deep)">새 편지 ${unread.length}통</span>` : ''}</h2><div class="card">
