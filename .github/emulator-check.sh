@@ -5,7 +5,7 @@ mkdir -p emu-out
 # 화면에 보이는 글자를 찾아 그 가운데를 누른다(좌표가 달라져도 되게). 못 찾으면 1을 돌려준다
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > emu-out/ui.xml 2>/dev/null || return 1
-  local B; B=$(grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" emu-out/ui.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+  local B; B=$(grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" emu-out/ui.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
   [ -n "$B" ] || { echo "못 찾음: $1"; return 1; }
   set -- $(echo "$B" | tr -c '0-9' ' '); adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "누름: $B"
 }
@@ -33,6 +33,17 @@ adb shell dumpsys input_method | grep -o "mInputShown=[a-z]*" | head -1 > emu-ou
 cat emu-out/keyboard.txt
 if grep -q "mInputShown=true" emu-out/keyboard.txt; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
 adb exec-out screencap -p > emu-out/3a-keyboard-closed.png
+# 한마디를 남기고 → 연결 전이라 뜨는 "초대 보내고 전하기" → 폰의 공유 창이 뜨는지
+tap_text "남기기"; sleep 4
+if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
+adb exec-out screencap -p > emu-out/3a2-note-left.png
+if tap_text "초대 보내고"; then
+  sleep 5
+  adb exec-out screencap -p > emu-out/3a3-share-sheet.png
+  adb shell dumpsys window | grep -i "mCurrentFocus" > emu-out/share-focus.txt || true
+  cat emu-out/share-focus.txt
+  grep -qi "mongle" emu-out/share-focus.txt || { adb shell input keyevent KEYCODE_BACK; sleep 3; }
+fi
 # 위젯 추가하기 → 시스템의 추가 창이 뜨는지 → 자동으로 추가 → 홈 화면에 놓인 위젯
 tap_text "위젯 추가하기" || adb shell input tap 204 1855; sleep 5
 adb exec-out screencap -p > emu-out/3b-pin-dialog.png
