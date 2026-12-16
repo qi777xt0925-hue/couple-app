@@ -71,7 +71,15 @@ public class LetterWidget extends AppWidgetProvider {
     }
 
     /** 처음 만난 날(yyyy-MM-dd)부터 며칠째인지. 만난 날이 1일. 값이 없거나 이상하면 0. */
-    private static int dday(String since) {
+    /** 오늘이 처음 만난 날과 같은 월·일(1년 이상 지난)인지. */
+    static boolean isYearly(String since) {
+        try {
+            String[] p = since.split("-"); Calendar a = Calendar.getInstance();
+            return a.get(Calendar.YEAR) > Integer.parseInt(p[0]) && a.get(Calendar.MONTH) == Integer.parseInt(p[1]) - 1 && a.get(Calendar.DAY_OF_MONTH) == Integer.parseInt(p[2]);
+        } catch (Exception e) { return false; }
+    }
+
+    static int dday(String since) {
         try {
             String[] p = since.split("-");
             Calendar a = Calendar.getInstance(), b = Calendar.getInstance();

@@ -84,7 +84,7 @@ public class Refresh extends JobService {
 
         // 2) 우리 둘의 문서에서 편지 목록만 읽는다
         String url = "https://firestore.googleapis.com/v1/projects/" + project + "/databases/(default)/documents/couples/" + code
-                + "?mask.fieldPaths=shared.letters&mask.fieldPaths=shared.names";
+                + "?mask.fieldPaths=shared.letters&mask.fieldPaths=shared.names&mask.fieldPaths=shared.qa";
         JSONObject shared = new JSONObject(http("GET", url, idToken, null))
                 .getJSONObject("fields").getJSONObject("shared").getJSONObject("mapValue").getJSONObject("fields");
 
@@ -109,6 +109,7 @@ public class Refresh extends JobService {
                 if (!k.equals(uid) && !str(nf, k).isEmpty()) s.put("you", str(nf, k));
             }
         }
+        nudges(c, s, shared, uid, today);
         if (best == null) { s.remove("w"); Store.saveState(c, s); LetterWidget.updateAll(c); return; }
 
         long id = num(best, "id");
@@ -119,6 +120,40 @@ public class Refresh extends JobService {
         Store.saveState(c, s);
         LetterWidget.updateAll(c);
         if (id != Store.seen(c)) { Store.setSeen(c, id); notifyNew(c, s.optString("you", "상대"), w); }
+    }
+
+    /** 편지 말고도 다시 열 이유 두 가지: 상대가 오늘의 질문에 먼저 답했을 때, 기념일 당일. 날짜마다 한 번만 알린다. */
+    private static void nudges(Context c, JSONObject s, JSONObject shared, String uid, String today) {
+        try {
+            android.content.SharedPreferences p = Store.prefs(c);
+            String you = s.optString("you", "상대");
+            JSONObject qa = shared.optJSONObject("qa");
+            if (qa != null && !today.equals(p.getString("qaNudge", ""))) {
+                JSONObject f = qa.getJSONObject("mapValue").getJSONObject("fields");
+                JSONObject a = f.optJSONObject("a") == null ? null : f.getJSONObject("a").getJSONObject("mapValue").optJSONObject("fields");
+                boolean mine = false, yours = false;
+                if (today.equals(str(f, "date")) && a != null) for (java.util.Iterator<String> it = a.keys(); it.hasNext(); ) {
+                    String k = it.next(); boolean has = !str(a, k).isEmpty();
+                    if (k.equals(uid)) mine = has; else yours |= has;
+                }
+                if (yours && !mine) { p.edit().putString("qaNudge", today).apply(); post(c, 2, you + " 님이 오늘의 질문에 답했어요", "나도 답하면 서로의 답이 보여요"); }
+            }
+            int d = LetterWidget.dday(s.optString("since"));
+            if (d > 0 && !today.equals(p.getString("annivNudge", "")) && (d % 100 == 0 || LetterWidget.isYearly(s.optString("since")))) {
+                p.edit().putString("annivNudge", today).apply();
+                post(c, 3, "오늘 우리 " + (d % 100 == 0 ? d + "일" : "기념일") + "이에요 🎉", you + " 님에게 한마디 남겨 볼까요?");
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void post(Context c, int id, String title, String text) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
+        b.setSmallIcon(R.drawable.ic_mail).setContentTitle(title).setContentText(text).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        try { nm.notify(id, b.build()); } catch (Exception ignored) {}
     }
 
     private static void notifyNew(Context c, String you, JSONObject w) {

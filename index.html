@@ -955,6 +955,10 @@ function showIntro(i) {
 function postTalk() {
   const got = S.letters.filter(l => !mineL(l)), un = got.filter(l => !l.read && !lockedL(l)), hold = got.filter(lockedL).sort((a, b) => a.open.localeCompare(b.open))[0];
   if (un.length) return `💌 <b>${ga(yn())}</b> 보낸 편지가 왔어!<br>나를 눌러 봐.`;
+  { const an = nextAnniv(), q = qaToday();            // 기념일과 답 안 한 질문을 먼저 챙긴다
+    if (an && an.left === 0) return `🎉 오늘 우리 <b>${an.name}</b>이야!<br>${yn()}에게 한마디 남겨 볼래?`;
+    if (an && an.left <= 3) return `<b>${an.name}</b>까지 ${an.left}일 남았어!<br>그날 열리는 편지를 맡겨 둘래?`;
+    if (linked() && q.yours && !q.mine) return `${ga(yn())} 오늘의 질문에 답했어!<br>나도 답하면 볼 수 있어.`; }
   if (hold) return `${ga(yn())} 맡긴 편지가 있어.<br><b>${md(hold.open)}</b>에 전해 줄게.`;
   if (!S.letters.length) return `나는 편지 배달부 ${S.name}!<br>${yn()}에게 편지 써 볼래? 내가 전해 줄게.`;
   const last = S.letters[S.letters.length - 1];
