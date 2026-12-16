@@ -349,12 +349,15 @@ function nextAnniv() {                                    // 다가오는 기념
 }
 // 다가오는 기념일 목록: 100일 단위 세 개와 다음 주년
 function annivList() {
-  const d = dday(); if (!d) return [];
-  const day = n => { const x = new Date(S.since + 'T00:00:00'); x.setDate(x.getDate() + n - 1); return fmt(x); }, out = [];
-  for (let n = Math.ceil(d / 100) * 100, k = 0; k < 3; k++, n += 100) out.push({ name: n + '일', date: day(n), left: n - d });
-  const s0 = new Date(S.since + 'T00:00:00'), t = new Date(today() + 'T00:00:00');
-  for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const a = new Date(y, s0.getMonth(), s0.getDate()), left = Math.round((a - t) / 864e5); if (left >= 0 && y > s0.getFullYear()) { out.push({ name: (y - s0.getFullYear()) + '주년', date: fmt(a), left }); break; } }
-  return out.sort((a, b) => a.left - b.left);
+  const d = dday(), out = [], t = new Date(today() + 'T00:00:00');
+  if (d) {
+    const day = n => { const x = new Date(S.since + 'T00:00:00'); x.setDate(x.getDate() + n - 1); return fmt(x); }, s0 = new Date(S.since + 'T00:00:00');
+    for (let n = Math.ceil(d / 100) * 100, k = 0; k < 3; k++, n += 100) out.push({ name: n + '일', date: day(n), left: n - d });
+    for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const a = new Date(y, s0.getMonth(), s0.getDate()), left = Math.round((a - t) / 864e5); if (left >= 0 && y > s0.getFullYear()) { out.push({ name: (y - s0.getFullYear()) + '주년', date: fmt(a), left }); break; } }
+  }
+  [[S.bdMe, mn()], [S.bdYou, yn()]].forEach(([b, who]) => { if (!b) return;
+    for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const a = new Date(y, +b.slice(5, 7) - 1, +b.slice(8)), left = Math.round((a - t) / 864e5); if (left >= 0) { out.push({ name: '🎂 ' + who + ' 생일', date: fmt(a), left }); break; } } });
+  return out.sort((x, y) => x.left - y.left);
 }
 function letterFor(date) { draft = { text: '', open: date }; openSheet({ write: 1 }); }
 // 오늘의 질문에 둘 다 답한 날이 며칠째 이어지는지 (오늘 아직이면 어제까지로 센다)
@@ -1227,6 +1230,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="field"><label>내 이름</label><input id="pfMe" maxlength="8" placeholder="애칭도 좋아요" value="${esc3(S.myName)}"></div>
       ${linked() ? '' : `<div class="field"><label>상대 이름</label><input id="pfYou" maxlength="8" placeholder="애칭도 좋아요" value="${esc3(S.yourName)}"></div>`}
       <div class="field"><label>처음 만난 날</label><input id="pfSince" type="date" max="${today()}" value="${S.since || ''}"></div>
+      <div class="field"><label>내 생일</label><input id="pfBd" type="date" max="${today()}" value="${S.bdMe || ''}"></div>
       <div class="small" style="margin-top:8px">처음 만난 날을 적으면 D+일과 100일·주년을 세어 줘요.</div>
       <div class="row" style="margin-top:16px"><button class="btn small" onclick="saveProfileSheet()">저장</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
   } else if (sheet && sheet.draw) {
@@ -1304,7 +1308,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
         <div class="row"><button class="btn small" style="background:#fff;color:#333;border:1px solid #ddd;box-shadow:0 4px 0 #ddd" onclick="kakaoLogin()">구글로 로그인</button></div></div>`;
 
   { const al = annivList();
-    $('anniv').innerHTML = al.length ? `<h2>다가오는 기념일</h2><div class="card">${al.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0"><span><b>${a.name}</b> <span class="small">${md(a.date)}(${dow(a.date)})</span></span><span style="display:flex;align-items:center;gap:8px">${a.left > 0 ? `<a href="#" class="small" style="padding:8px 0" onclick="letterFor('${a.date}');return false">💌 그날 열리는 편지</a>` : ''}<b style="color:var(--peach-deep);min-width:48px;text-align:right">${a.left ? 'D-' + a.left : '오늘!'}</b></span></div>`).join('')}</div>` : `<h2>다가오는 기념일</h2><div class="card"><div class="small">처음 만난 날을 적으면 100일·주년을 세어 드려요. <a href="#" onclick="openSheet({profile:1});return false">적으러 가기</a></div></div>`; }
+    $('anniv').innerHTML = al.length ? `<h2>다가오는 기념일</h2><div class="card">${al.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0"><span><b>${a.name}</b> <span class="small">${md(a.date)}(${dow(a.date)})</span></span><span style="display:flex;align-items:center;gap:8px">${a.left > 0 ? `<a href="#" class="small" style="padding:8px 0" onclick="letterFor('${a.date}');return false">💌 그날 열리는 편지</a>` : ''}<b style="color:var(--peach-deep);min-width:48px;text-align:right">${a.left ? 'D-' + a.left : '오늘!'}</b></span></div>`).join('')}</div>` : `<h2>다가오는 기념일</h2><div class="card"><div class="small">처음 만난 날과 생일을 적으면 100일·주년·생일을 세어 드려요. <a href="#" onclick="openSheet({profile:1});return false">적으러 가기</a></div></div>`; }
   { const r = recap(), rows = recapRows(r);
     $('recap').innerHTML = rows.length ? `<h2>${r.m}월의 우리</h2><div class="card">${rows.map(v => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0"><span>${v[0]} ${v[1]}</span><b style="color:var(--peach-deep)">${v[2]}${v[3]}</b></div>`).join('')}<div class="small" style="margin-top: 8px"><a href="#" style="display:inline-block;padding:8px 0" onclick="shareRecap();return false">📸 그림으로 공유</a></div></div>` : ''; }
   // 잡힌 데이트
@@ -1342,6 +1346,7 @@ function saveProfileSheet() {
   S.myName = $('pfMe').value.trim().slice(0, 8);
   if ($('pfYou')) S.yourName = $('pfYou').value.trim().slice(0, 8);
   const d = $('pfSince').value; S.since = d && d <= today() ? d : '';
+  S.bdMe = $('pfBd').value || '';
   sheet = null; render();
 }
 $('pet').onclick = () => {                            // 새 편지가 있으면 그걸 열고, 없으면 편지지를 꺼낸다
@@ -1363,7 +1368,7 @@ async function deleteAll() {
         const removed = !left.length && await ref.delete().then(() => true, () => false);   // 혼자뿐이면 문서째 지운다
         if (!removed) {
           const drop = o => { const c = { ...(o || {}) }; delete c[uid]; return c; };
-          await ref.update({ gone: firebase.firestore.FieldValue.arrayUnion(uid), by: uid, at: Date.now(), 'shared.letters': (sh.letters || []).filter(l => l.by !== uid), 'shared.names': drop(sh.names), 'shared.pet': drop(sh.pet),
+          await ref.update({ gone: firebase.firestore.FieldValue.arrayUnion(uid), by: uid, at: Date.now(), 'shared.letters': (sh.letters || []).filter(l => l.by !== uid), 'shared.names': drop(sh.names), 'shared.bd': drop(sh.bd), 'shared.pet': drop(sh.pet),
             'shared.qa': { ...(sh.qa || {}), a: drop((sh.qa || {}).a) }, 'shared.qaLog': (sh.qaLog || []).map(x => ({ ...x, a: drop(x.a) })), 'shared.log': (sh.log || []).filter(x => x.by !== uid) });
         }
       }
@@ -1413,7 +1418,7 @@ async function fbReady() {
 function sharedOf() {
   const p = partner();
   return JSON.parse(JSON.stringify({
-    name: S.name, since: S.since || '', exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, letters: trimDoodles(S.letters).map(l => l.by === 'me' ? { ...l, by: uid } : l), plans: S.plans,
+    name: S.name, since: S.since || '', exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, bd: { [uid]: S.bdMe || '', [p]: S.bdYou || '' }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, letters: trimDoodles(S.letters).map(l => l.by === 'me' ? { ...l, by: uid } : l), plans: S.plans,
     proposal: R ? { date: S.date, start: S.start, hours: S.hours, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
   }));
 }
@@ -1433,6 +1438,7 @@ function applyRemote(sh) {
   S.name = sh.name; if (sh.since) S.since = sh.since; else if (S.since) schedulePush(); S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
   if ((sh.names || {})[p]) S.yourName = sh.names[p];
+  if ((sh.bd || {})[p]) S.bdYou = sh.bd[p];
   { const m = new Map(); (sh.letters || []).concat(S.letters.map(l => l.by === 'me' ? { ...l, by: uid } : l)).forEach(l => { const o = m.get(l.id); m.set(l.id, o ? { ...o, read: o.read || l.read, ...(o.heart || l.heart ? { heart: true } : {}) } : l); });
     const merged = capLetters([...m.values()].sort((a, b) => a.t - b.t)), lost = merged.length !== (sh.letters || []).length || merged.some((l, i) => l.read !== sh.letters[i].read || !!l.heart !== !!sh.letters[i].heart);
     S.letters = merged; if (lost) schedulePush(); }
