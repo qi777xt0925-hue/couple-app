@@ -12,9 +12,14 @@ await j(`${base}:commit`, { method: 'POST', headers: auth, body: JSON.stringify(
 console.log('들어감');
 const now = Date.now(), S = v => ({ stringValue: v }), I = v => ({ integerValue: String(v) });
 const letter = { mapValue: { fields: { id: I(now), t: I(now), by: S(uid), text: S('점검: 보고 싶어'), open: S(''), read: { booleanValue: false }, n: I(1) } } };
+// 상대(앱 쪽)가 남겨 둔 글은 그대로 두고 하트를 누른다
+const cur = await j(`${base}/couples/${code}`, { headers: auth });
+const old = (((((cur.fields || {}).shared || {}).mapValue || {}).fields || {}).letters || {}).arrayValue?.values || [];
+for (const v of old) v.mapValue.fields.heart = { booleanValue: true };
+console.log('앱 쪽이 남긴 글', old.length, '개에 하트');
 const mask = ['shared.letters', 'shared.qa', 'shared.names.`' + uid + '`', 'by', 'at'].map(p => 'updateMask.fieldPaths=' + encodeURIComponent(p)).join('&');
 await j(`${base}/couples/${code}?${mask}`, { method: 'PATCH', headers: auth, body: JSON.stringify({ fields: { by: S(uid), at: I(now), shared: { mapValue: { fields: {
-  letters: { arrayValue: { values: [letter] } },
+  letters: { arrayValue: { values: [...old, letter] } },
   qa: { mapValue: { fields: { date: S(today), a: { mapValue: { fields: { [uid]: S('점검 답') } } } } } },
   names: { mapValue: { fields: { [uid]: S('민수') } } } } } } } }) });
 console.log('한마디와 질문 답을 남김');
