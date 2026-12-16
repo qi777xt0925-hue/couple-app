@@ -60,6 +60,8 @@ adb exec-out screencap -p > emu-out/5-tab2.png
 # 코스를 실제로 짜 본다(앱 안에서 지도 검색이 되는지)
 tap_text "코스 짜줘" || adb shell input tap 306 1875; sleep 20
 adb exec-out screencap -p > emu-out/5b-course.png
+# 그림으로 공유 → 폰의 공유 창에 그림이 붙는지
+if tap_text "그림으로 공유"; then sleep 8; adb exec-out screencap -p > emu-out/5d-share-image.png; adb shell dumpsys window | grep -i "mCurrentFocus" > emu-out/share-image-focus.txt || true; cat emu-out/share-image-focus.txt; grep -qi "mongle" emu-out/share-image-focus.txt || { adb shell input keyevent KEYCODE_BACK; sleep 3; }; fi
 adb shell input swipe 540 1700 540 700 400; sleep 2
 adb exec-out screencap -p > emu-out/5c-course-more.png
 adb shell input tap 880 2270; sleep 3
