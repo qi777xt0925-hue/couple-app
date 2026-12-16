@@ -1222,7 +1222,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
   }
   const all = S.letters.filter(l => !l.n).reverse(), notes = S.letters.filter(l => l.n).reverse();   // 긴 편지가 한마디에 묻히지 않게 따로 보여 준다
-  $('mail').innerHTML = `<h2>편지함${unread.length ? ` <span style="font-size:13px;color:var(--peach-deep)">새 편지 ${unread.length}통</span>` : ''}</h2><div class="card">
+  $('mail').innerHTML = `<h2>편지함${unread.length ? ` <span style="font-size:13px;color:var(--peach-deep)">${unread.every(l => l.n || l.img) ? '새 한마디·낙서 ' + unread.length + '개' : '새 편지 ' + unread.filter(l => !l.n && !l.img).length + '통'}</span>` : ''}</h2><div class="card">
     <div class="row"><button class="btn small" onclick="openSheet({write:1})">✏️ 편지 쓰기</button></div>
     ${all.length ? all.slice(0, mailOpen ? 40 : 2).map(row).join('') : `<div class="small" style="margin-top: 12px">${linked() ? '아직 주고받은 편지가 없어요. 첫 편지를 써 볼래요?' : '상대와 연결하면 쓴 편지가 상대 폰으로 전해져요.'}</div>`}
     ${all.length > 2 ? `<div class="small" style="margin-top: 12px"><a href="#" style="display:inline-block;padding:8px 0" onclick="mailOpen=!mailOpen;render();return false">${mailOpen ? '접기' : `편지 ${all.length}통 모두 보기`}</a></div>` : ''}
