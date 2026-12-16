@@ -37,7 +37,8 @@ adb exec-out screencap -p > emu-out/3a-keyboard-closed.png
 tap_text "남기기" || adb shell input keyevent KEYCODE_ENTER; sleep 4
 if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
 adb exec-out screencap -p > emu-out/3a2-note-left.png
-if tap_text "초대 보내고"; then
+# 초대를 누르면 서버에 시험용 문서가 하나 생기므로, 일부러 켰을 때만 한다(SHARE_CHECK=1)
+if [ "${SHARE_CHECK:-}" = 1 ] && tap_text "초대 보내고"; then
   sleep 5
   adb exec-out screencap -p > emu-out/3a3-share-sheet.png
   adb shell dumpsys window | grep -i "mCurrentFocus" > emu-out/share-focus.txt || true
