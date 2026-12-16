@@ -1236,7 +1236,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="from">${ga(mn())}</div>
       <div class="field" style="border-top:1px solid #f0e2c8"><label>언제 열게</label><select id="lopen" onchange="draft.open=this.value"><option value="">받자마자</option>${nextD ? `<option value="${nextD.date}">다음 데이트 날 (${md(nextD.date)})</option>` : ''}${annivList().filter(a => a.left > 0).slice(0, 2).map(a => `<option value="${a.date}">${a.name} 되는 날 (${md(a.date)})</option>`).join('')}<option value="${fmt(new Date(Date.now() + 7 * 864e5))}">일주일 뒤</option><option value="${fmt(new Date(Date.now() + 30 * 864e5))}">한 달 뒤</option></select></div>
       <div class="row" style="margin-top: 8px"><button class="btn small" onclick="sendLetter()">보내기</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
-    $('lopen').value = draft.open; if ($('lopen').value !== draft.open) draft.open = '';
+    $('lopen').value = draft.open; if ($('lopen').value !== draft.open) { draft.open = ''; $('lopen').value = ''; }   // 고를 수 없는 날이면 빈칸이 아니라 '받자마자'로
   } else if (sheet && sheet.ask) {
     if (!sh.querySelector('#askIn')) sh.innerHTML = `<div class="card" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
       <div style="font-size:17px;font-weight:800;margin-bottom:12px">${esc3(sheet.ask.title)}</div>
