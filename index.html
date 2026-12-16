@@ -289,6 +289,7 @@
     </div>
     <h2>잡힌 데이트</h2>
     <div id="plans"></div>
+    <div id="recap"></div>
   </section>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -936,6 +937,36 @@ async function shareCard(date, time, area, stops) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text }).catch(() => {});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mongle-course.png'; a.click(); toast('코스 그림을 저장했어요.');
 }
+// 이번 달 우리: 한 달 동안 주고받은 것을 숫자로. 그림 한 장으로 공유할 수 있다
+function recap() {
+  const ym = today().slice(0, 7), inM = t => fmt(new Date(t)).slice(0, 7) === ym;
+  return { m: +ym.slice(5), notes: S.letters.filter(l => inM(l.t)).length, hearts: S.letters.filter(l => l.heart && inM(l.t)).length,
+    dates: S.plans.filter(p => p.done && p.date.slice(0, 7) === ym).length, qa: S.qaLog.filter(x => x.date.slice(0, 7) === ym && Object.values(x.a || {}).filter(Boolean).length >= 2).length };
+}
+const recapRows = r => [['💬', '주고받은 한마디·편지', r.notes, '개'], ['❤️', '주고받은 하트', r.hearts, '개'], ['🗓️', '함께한 데이트', r.dates, '번'], ['🔥', '같이 답한 질문', r.qa, '개']].filter(v => v[2] > 0);
+async function shareRecap() {
+  const r = recap(), rows = recapRows(r), W = 1080, H = 1350, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H;
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ffe9dc'); g.addColorStop(1, '#ffc9b0'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const F = '"Pretendard","Malgun Gothic",sans-serif';
+  x.fillStyle = '#e9825f'; x.font = '700 40px ' + F; x.fillText(S.myName && S.yourName ? S.myName + ' ♥ ' + S.yourName : '우리 둘', 90, 150);
+  x.fillStyle = '#4a3730'; x.font = '800 84px ' + F; x.fillText(r.m + '월의 우리', 90, 260);
+  if (dday()) { x.fillStyle = '#a08a80'; x.font = '600 40px ' + F; x.fillText('만난 지 ' + dday() + '일째', 90, 325); }
+  rows.forEach((v, i) => {
+    const y = 400 + i * 170;
+    x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(60, y, W - 120, 140, 44) : x.rect(60, y, W - 120, 140); x.fill();
+    x.font = '56px ' + F; x.fillText(v[0], 105, y + 92);
+    x.fillStyle = '#4a3730'; x.font = '700 44px ' + F; x.fillText(v[1], 200, y + 88);
+    x.fillStyle = '#e9825f'; x.font = '800 60px ' + F; x.textAlign = 'right'; x.fillText(v[2] + v[3], W - 105, y + 92); x.textAlign = 'left';
+  });
+  try { const im = new Image(); im.src = `img/${level()}.png`; await im.decode(); x.drawImage(im, W - 330, H - 300, 230, 230); } catch (e) {}
+  x.fillStyle = '#4a3730'; x.font = '800 44px ' + F; x.fillText('몽글이', 90, H - 150);
+  x.fillStyle = '#a08a80'; x.font = '600 32px ' + F; x.fillText('한마디가 홈 화면에 뜨는 둘만의 앱', 90, H - 98);
+  const text = r.m + '월의 우리 · 몽글이', url = location.origin + location.pathname;
+  if (inApp && Mongle.shareImage) return Mongle.shareImage(c.toDataURL('image/png').slice(22), text + ' ' + url);
+  const blob = await new Promise(d => c.toBlob(d, 'image/png')), file = new File([blob], 'mongle-month.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mongle-month.png'; a.click(); toast('그림을 저장했어요.');
+}
 function shareR() { if (R) shareCard(S.date, timeLabel(span()), S.area, R.stops); }
 function sharePlan(id) { const p = S.plans.find(v => v.id === id); if (p) shareCard(p.date, timeLabel(p.time), p.area, p.stops); }
 // 시스템 입력 창 대신 쓰는 화면 안 입력 창
@@ -1220,6 +1251,8 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     : `<div class="plan"><div class="small" style="margin-bottom: 12px">지금은 <b>이 브라우저에서만</b> 기록이 보여요. 구글로 로그인해 두면 폰을 바꾸거나 다른 브라우저로 열어도 그대로예요. ${acctMsg}</div>
         <div class="row"><button class="btn small" style="background:#fff;color:#333;border:1px solid #ddd;box-shadow:0 4px 0 #ddd" onclick="kakaoLogin()">구글로 로그인</button></div></div>`;
 
+  { const r = recap(), rows = recapRows(r);
+    $('recap').innerHTML = rows.length ? `<h2>${r.m}월의 우리</h2><div class="card">${rows.map(v => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0"><span>${v[0]} ${v[1]}</span><b style="color:var(--peach-deep)">${v[2]}${v[3]}</b></div>`).join('')}<div class="small" style="margin-top: 8px"><a href="#" style="display:inline-block;padding:8px 0" onclick="shareRecap();return false">📸 그림으로 공유</a></div></div>` : ''; }
   // 잡힌 데이트
   const list = S.plans.slice().sort((a, b) => a.date.localeCompare(b.date));
   $('plans').innerHTML = list.length ? list.map(p => `
