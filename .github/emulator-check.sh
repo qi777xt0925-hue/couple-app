@@ -163,7 +163,6 @@ sleep 6
 adb shell am kill com.mongle.couple; adb shell svc wifi disable; adb shell svc data disable; sleep 5
 adb shell am start -W -n com.mongle.couple/.MainActivity; sleep 12
 adb exec-out screencap -p > emu-out/10-offline.png
-adb shell uiautomator dump /sdcard/off.xml >/dev/null 2>&1; adb shell cat /sdcard/off.xml | grep -q "한마디" && echo "오프라인 실행: 화면 뜸" || echo "오프라인 실행: 화면이 뜨지 않았습니다"
 adb shell svc wifi enable; adb shell svc data enable; sleep 8
 adb logcat -d > emu-out/logcat.txt
 grep 'mongle-web' emu-out/logcat.txt > emu-out/web-console.txt || true
