@@ -17,3 +17,10 @@ for (let s = 1; s <= 6; s++) {
     '--virtual-time-budget=25000', `--screenshot=${file}`, `http://localhost:4173/store/shots.html?s=${s}`], { stdio: 'ignore', timeout: 90000 });
   console.log(existsSync(file) ? '찍음 ' : '실패 ', file);
 }
+{ // 대표 이미지(1024x500)
+  const prof = join(tmpdir(), 'mongle-shots-f'); rmSync(prof, { recursive: true, force: true });
+  const file = join(out, 'feature.png');
+  spawnSync(chrome, ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=1', '--window-size=1024,500', `--user-data-dir=${prof}`,
+    '--virtual-time-budget=10000', `--screenshot=${file}`, 'http://localhost:4173/store/feature.html'], { stdio: 'ignore', timeout: 60000 });
+  console.log(existsSync(file) ? '찍음 ' : '실패 ', file);
+}
