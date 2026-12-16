@@ -30,6 +30,23 @@ final class Bridge {
         } catch (Exception ignored) {}
     }
 
+    /** 홈 화면에 위젯이 하나라도 놓여 있는지. */
+    @JavascriptInterface
+    public boolean hasWidget() {
+        try { return android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetIds(new android.content.ComponentName(ctx, LetterWidget.class)).length > 0; }
+        catch (Exception e) { return true; }
+    }
+
+    /** 위젯을 홈 화면에 놓겠냐고 시스템 창으로 묻는다. 런처가 지원하지 않으면 false. */
+    @JavascriptInterface
+    public boolean pinWidget() {
+        try {
+            if (Build.VERSION.SDK_INT < 26) return false;
+            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(ctx);
+            return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new android.content.ComponentName(ctx, LetterWidget.class), null, null);
+        } catch (Exception e) { return false; }
+    }
+
     @JavascriptInterface
     public void share(String text) {
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);

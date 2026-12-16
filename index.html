@@ -899,6 +899,14 @@ function sendNote() {
   addLog('한마디를 남겼어 💬'); noteDraft = ''; wgHtml = ''; hearts(2); render();
 }
 // 받은 한마디·낙서에 하트 한 번: 글을 안 써도 '봤어'를 돌려줄 수 있다
+// 앱에서만: 홈 화면에 위젯이 없으면 놓으라고 권한다(위젯이 이 앱을 매일 보게 하는 자리)
+let pinMsg = '';
+const noWidget = () => { try { return inApp && !!Mongle.hasWidget && !Mongle.hasWidget(); } catch (e) { return false; } };
+function pinWidget() {
+  let ok = false; try { ok = Mongle.pinWidget(); } catch (e) {}
+  pinMsg = ok ? '창이 뜨면 “추가”를 눌러 주세요.' : '홈 화면 빈 곳을 길게 누르고 위젯 → 몽글이를 골라 주세요.';
+  wgHtml = ''; render(); setTimeout(() => { wgHtml = ''; render(); }, 4000);
+}
 function heartIt(id) {
   const l = S.letters.find(x => x.id === id);
   if (!l || mineL(l) || l.heart) return;
@@ -1147,6 +1155,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
       + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
       + `<div class="quick">${QUICK.map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
+      + (noWidget() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>📌 홈 화면에 위젯 두기</b><br>${pinMsg || '앱을 열지 않아도 ' + yn() + '의 한마디와 낙서가 홈 화면에 보여요.'}</div><button class="btn small" onclick="pinWidget()">위젯 추가하기</button></div>` : '')
       + (mine && !linked() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>아직 전해지지 않았어요.</b> 초대를 보내면 ${yn()} 폰에서 방금 남긴 ${mine.img ? '낙서' : '한마디'}부터 보여요.</div><button class="btn small" onclick="inviteNow()">💌 초대 보내고 전하기</button></div>` : mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.heart ? `${ga(yn())} ❤️ 눌렀어요` : mine.read ? '읽었어요' : '아직 안 읽었어요'}${hearted > 1 ? ` · 받은 하트 ${hearted}개` : ''}</div>` : '');
     if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
@@ -1326,6 +1335,7 @@ async function deleteAll() {
 // ── 알림 ──
 // 앱이 열려 있거나 뒤에 떠 있을 때만 알린다. 앱을 완전히 닫았을 때의 알림은 서버에서 보내야 해서 아직 없다.
 let swReg = null, toastT = 0;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wgHtml = ''; render(); } });   // 위젯을 놓고 돌아오면 권하는 칸을 치운다
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => swReg = r).catch(() => {});
 function toast(text) { const el = $('toast'); el.textContent = '💌 ' + text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 4000); }
 function notify(body) {
