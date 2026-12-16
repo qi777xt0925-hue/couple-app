@@ -2,6 +2,13 @@
 # 에뮬레이터 안에서: 설치 → 실행 → 화면 찍기 → 죽은 기록 찾기
 set -u
 mkdir -p emu-out
+# 화면에 보이는 글자를 찾아 그 가운데를 누른다(좌표가 달라져도 되게). 못 찾으면 1을 돌려준다
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > emu-out/ui.xml 2>/dev/null || return 1
+  local B; B=$(grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" emu-out/ui.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+  [ -n "$B" ] || { echo "못 찾음: $1"; return 1; }
+  set -- $(echo "$B" | tr -c '0-9' ' '); adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "누름: $B"
+}
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant com.mongle.couple android.permission.POST_NOTIFICATIONS || true
 # 에뮬레이터가 느려서 뜨는 "응답 없음" 창이 화면을 가리지 않게
@@ -27,7 +34,7 @@ cat emu-out/keyboard.txt
 if grep -q "mInputShown=true" emu-out/keyboard.txt; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
 adb exec-out screencap -p > emu-out/3a-keyboard-closed.png
 # 위젯 추가하기 → 시스템의 추가 창이 뜨는지 → 자동으로 추가 → 홈 화면에 놓인 위젯
-adb shell input tap 204 1855; sleep 5
+tap_text "위젯 추가하기" || adb shell input tap 204 1855; sleep 5
 adb exec-out screencap -p > emu-out/3b-pin-dialog.png
 adb shell uiautomator dump /sdcard/pin.xml >/dev/null 2>&1; adb shell cat /sdcard/pin.xml > emu-out/pin-dialog.xml || true
 B=$(grep -o 'text="Add to home screen"[^>]*bounds="[^"]*"' emu-out/pin-dialog.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
