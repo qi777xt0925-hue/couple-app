@@ -1,0 +1,31 @@
+#!/bin/bash
+# 에뮬레이터 안에서: 설치 → 실행 → 화면 찍기 → 죽은 기록 찾기
+set -u
+mkdir -p emu-out
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant com.mongle.couple android.permission.POST_NOTIFICATIONS || true
+adb logcat -c
+adb shell am start -W -n com.mongle.couple/.MainActivity
+sleep 25
+adb exec-out screencap -p > emu-out/1-first.png
+# 안내 넘기기: 화면 아래쪽 '건너뛰기' 근처와 가운데 버튼을 몇 번 눌러 본다(좌표는 pixel_6 1080x2400 기준)
+adb shell input tap 540 1700; sleep 2
+adb shell input tap 540 1830; sleep 4
+adb exec-out screencap -p > emu-out/2-after-intro.png
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb exec-out screencap -p > emu-out/3-home.png
+adb shell input swipe 540 1800 540 600 300; sleep 2
+adb exec-out screencap -p > emu-out/4-scrolled.png
+# 위젯 제공자가 등록돼 있는지, 예약 작업이 걸렸는지
+adb shell dumpsys appwidget | grep -i -A3 "mongle" > emu-out/appwidget.txt || true
+adb shell dumpsys jobscheduler | grep -i -B2 -A12 "com.mongle.couple" > emu-out/jobs.txt || true
+# 예약 작업을 지금 돌려 본다(연결 전이라 서버 확인 없이 끝나야 정상)
+adb shell cmd jobscheduler run -f com.mongle.couple 1 > emu-out/job-run.txt 2>&1 || true
+adb shell cmd jobscheduler run -f com.mongle.couple 2 >> emu-out/job-run.txt 2>&1 || true
+sleep 6
+adb logcat -d > emu-out/logcat.txt
+grep -n "FATAL EXCEPTION" -A25 emu-out/logcat.txt > emu-out/crash.txt || true
+adb shell pidof com.mongle.couple > emu-out/pid.txt || true
+echo "pid: $(cat emu-out/pid.txt)"; echo "crash lines: $(wc -l < emu-out/crash.txt)"
+if grep -q "com.mongle.couple" emu-out/crash.txt; then echo "앱이 죽었습니다"; cat emu-out/crash.txt; exit 1; fi
+[ -s emu-out/pid.txt ] || { echo "앱이 실행 중이 아닙니다"; exit 1; }
