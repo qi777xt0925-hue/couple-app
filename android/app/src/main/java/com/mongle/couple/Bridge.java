@@ -2,7 +2,14 @@ package com.mongle.couple;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
+
+import java.io.OutputStream;
 
 import org.json.JSONObject;
 
@@ -27,5 +34,24 @@ final class Bridge {
     public void share(String text) {
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** 코스 그림(PNG, base64)을 사진첩에 넣고 공유 창을 연다. 안드로이드 10 미만은 글만 공유한다. */
+    @JavascriptInterface
+    public void shareImage(String b64, String text) {
+        try {
+            if (Build.VERSION.SDK_INT < 29) { share(text); return; }
+            byte[] raw = Base64.decode(b64, Base64.DEFAULT);
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "mongle-course-" + System.currentTimeMillis() + ".png");
+            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Mongle");
+            Uri uri = ctx.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) { share(text); return; }
+            try (OutputStream o = ctx.getContentResolver().openOutputStream(uri)) { o.write(raw); }
+            Intent send = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, text)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) { share(text); }
     }
 }

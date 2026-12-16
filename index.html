@@ -101,6 +101,8 @@
   .wg .dd { width: 96px; height: 96px; margin: 2px 0; filter: none; display: block; }
   .pad { background: linear-gradient(135deg, #f7ab8c, #e9825f); border-radius: 22px; display: block; width: 100%; aspect-ratio: 1; touch-action: none; }
   .ddview { background: linear-gradient(135deg, #f7ab8c, #e9825f); border-radius: 22px; display: block; width: 100%; }
+  .quick { display: flex; gap: 8px; overflow-x: auto; margin: 8px -16px 0; padding: 0 16px 4px; scrollbar-width: none; } .quick::-webkit-scrollbar { display: none; }
+  .quick .chip { flex: none; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); font-size: 13px; }
   .wg.empty { background: linear-gradient(135deg, #ffe6d9, #ffd3bf); color: var(--ink); box-shadow: var(--shadow); }
   .env { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff8ef; border: 1.5px solid #f0dcc2; border-radius: 16px; padding: 12px 16px; margin-top: 8px; font: inherit; cursor: pointer; color: var(--ink); }
   .env.new { background: #fff1f0; border-color: var(--peach); }
@@ -874,6 +876,8 @@ function sendDoodle() {
   S.letters = trimDoodles(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '낙서', open: '', read: false, n: 1, img })).slice(-80);
   addLog('낙서를 남겼어 🎨'); wgHtml = ''; sheet = null; hearts(2); render();
 }
+const QUICK = ['보고 싶어 🥺', '뭐 해? 👀', '밥 먹었어? 🍚', '오늘도 화이팅 💪', '잘 자 🌙', '콕 👉'];
+function quickNote(i) { noteDraft = QUICK[i]; sendNote(); }
 function sendNote() {
   const text = noteDraft.trim().slice(0, 60); if (!text) return;
   S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: '', read: false, n: 1 }).slice(-80);
@@ -885,7 +889,40 @@ function readLetter(id) {
   openSheet({ read: id });
 }
 function setFeel(id, f) { const p = S.plans.find(x => x.id === id); if (p) { p.feel = f; render(); } }
-function setMemo(id) { const p = S.plans.find(x => x.id === id); if (!p) return; const v = prompt('이 날을 한 줄로 남겨요', p.memo || ''); if (v !== null) { p.memo = v.trim().slice(0, 60); render(); } }
+// 코스를 그림 한 장(1080x1350)으로 만들어 공유한다. 앱을 모르는 사람이 보게 되는 유일한 화면이라 앱 이름을 넣는다
+async function shareCard(date, time, area, stops) {
+  const W = 1080, H = 1350, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H;
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ffe9dc'); g.addColorStop(1, '#ffc9b0'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const F = '"Pretendard","Malgun Gothic",sans-serif', fit = (t, w) => { while (x.measureText(t).width > w && t.length > 2) t = t.slice(0, -2) + '…'; return t; };
+  const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
+  x.fillStyle = '#e9825f'; x.font = '700 40px ' + F; x.fillText('우리의 데이트 코스', 90, 150);
+  x.fillStyle = '#4a3730'; x.font = '800 84px ' + F; x.fillText(fit(`${md(date)}(${dow(date)}) ${area}`, W - 180), 90, 260);
+  x.fillStyle = '#a08a80'; x.font = '600 40px ' + F; x.fillText(time || '', 90, 325);
+  const list = stops.slice(0, 5), top = 400, rowH = 150;
+  x.fillStyle = '#fff'; rr(60, top - 30, W - 120, list.length * rowH + 60, 48); x.fill();
+  list.forEach((s, i) => {
+    const y = top + i * rowH + 75;
+    x.fillStyle = '#f59f80'; x.beginPath(); x.arc(140, y, 34, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = '800 36px ' + F; x.textAlign = 'center'; x.fillText(i + 1, 140, y + 13); x.textAlign = 'left';
+    x.fillStyle = '#4a3730'; x.font = '800 50px ' + F; x.fillText(fit(s.name, W - 360), 205, y + 2);
+    x.fillStyle = '#a08a80'; x.font = '600 34px ' + F; x.fillText([s.at != null ? hm(s.at) : '', s.cat || ''].filter(Boolean).join(' · '), 205, y + 50);
+  });
+  try { const im = new Image(); im.src = `img/${level()}.png`; await im.decode(); x.drawImage(im, W - 330, H - 330, 250, 250); } catch (e) {}
+  x.fillStyle = '#4a3730'; x.font = '800 44px ' + F; x.fillText('몽글이', 90, H - 150);
+  x.fillStyle = '#a08a80'; x.font = '600 32px ' + F; x.fillText('날씨에 맞춰 짜 주는 둘만의 데이트 코스', 90, H - 98);
+  const text = `${md(date)} ${area} 데이트 코스 · 몽글이가 짜 줬어`, url = location.origin + location.pathname;
+  if (inApp && Mongle.shareImage) return Mongle.shareImage(c.toDataURL('image/png').slice(22), text + ' ' + url);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png')), file = new File([blob], 'mongle-course.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mongle-course.png'; a.click(); toast('코스 그림을 저장했어요.');
+}
+function shareR() { if (R) shareCard(S.date, timeLabel(span()), S.area, R.stops); }
+function sharePlan(id) { const p = S.plans.find(v => v.id === id); if (p) shareCard(p.date, timeLabel(p.time), p.area, p.stops); }
+// 시스템 입력 창 대신 쓰는 화면 안 입력 창
+let askCb = null;
+function ask(title, value, max, ph, cb) { askCb = cb; openSheet({ ask: { title, value: value || '', max, ph: ph || '' } }); setTimeout(() => { const e = $('askIn'); if (e) e.focus(); }, 50); }
+function askDone() { const v = $('askIn').value.trim(), cb = askCb; askCb = null; sheet = null; render(); if (cb) cb(v); }
+function setMemo(id) { const p = S.plans.find(x => x.id === id); if (!p) return; ask('이 날을 한 줄로 남겨요', p.memo, 60, '예: 비 와서 더 좋았던 날', v => { p.memo = v.slice(0, 60); render(); }); }
 // 우체부 펫이 하는 말: 새 편지 → 맡아 둔 편지 → 편지 권하기
 const jong = w => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; };
 const ga = w => w + (jong(w) ? '이' : '가'), nun = w => w + (jong(w) ? '은' : '는');
@@ -919,7 +956,7 @@ function postTalk() {
   if (hold) return `${ga(yn())} 맡긴 편지가 있어.<br><b>${md(hold.open)}</b>에 전해 줄게.`;
   if (!S.letters.length) return `나는 편지 배달부 ${S.name}!<br>${yn()}에게 편지 써 볼래? 내가 전해 줄게.`;
   const last = S.letters[S.letters.length - 1];
-  return mineL(last) ? (last.read ? `${ga(yn())} 편지를 읽었어.<br>답장이 오면 바로 알려 줄게.` : lockedL(last) ? `편지는 내가 잘 맡아 뒀어.<br><b>${md(last.open)}</b>에 전해 줄게.` : `편지 전해 줬어!<br>${ga(yn())} 읽으면 알려 줄게.`) : `답장 쓸래?<br>나를 누르면 편지지를 줄게.`;
+  return mineL(last) ? (last.read ? `${ga(yn())} ${last.img ? '낙서를 봤어' : last.n ? '한마디를 읽었어' : '편지를 읽었어'}.<br>답장이 오면 바로 알려 줄게.` : lockedL(last) ? `편지는 내가 잘 맡아 뒀어.<br><b>${md(last.open)}</b>에 전해 줄게.` : `${last.img ? '낙서' : last.n ? '한마디' : '편지'} 전해 줬어!<br>${ga(yn())} ${last.img ? '보면' : '읽으면'} 알려 줄게.`) : `답장 쓸래?<br>나를 누르면 편지지를 줄게.`;
 }
 function dayTalk() {
   const t = today(), up = S.plans.filter(p => !p.done && p.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -1020,7 +1057,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
           <button class="btn ${R.you ? 'done' : 'sub'}" disabled>${R.you ? `${yn()} ✓ 좋대` : `${yn()} 답 기다리는 중`}</button>` : `
           <button class="btn" onclick="pick('me')">이 코스로 정하기</button>`}
         </div>
-        <div class="row" style="margin-top: 8px"><button class="btn small sub" onclick="reject()">🙅 이 코스는 별로야 · 다른 코스 보기</button></div>
+        <div class="row" style="margin-top: 8px"><button class="btn small sub" onclick="reject()">🙅 다른 코스 보기</button><button class="btn small sub" onclick="shareR()">📸 그림으로 공유</button></div>
         <div class="small" style="margin-top: 12px;text-align:center">${linked() ? `둘 다 좋다고 하면 ${md(S.date)} 달력에 들어가요. 한 명이라도 별로면 새로 짜요.` : `정하면 ${md(S.date)} 달력에 들어가요. 상대와 연결하면 둘이 같이 골라요.`}</div>
       </div>`;
   } else {
@@ -1054,6 +1091,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       ? `<button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div>${ddOk(w) ? `<img class="dd" src="${w.img}" alt="낙서">` : `<div class="t">${esc3(w.text)}</div>`}<div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button>`
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
       + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
+      + `<div class="quick">${QUICK.map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
       + (mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.read ? '읽었어요' : '아직 안 읽었어요'}</div>` : '');
     if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
@@ -1072,6 +1110,11 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="from">${ga(mn())}</div>
       <div class="field" style="border-top:1px solid #f0e2c8"><label>언제 열게</label><select id="lopen" onchange="draft.open=this.value"><option value="">받자마자</option>${nextD ? `<option value="${nextD.date}">다음 데이트 날 (${md(nextD.date)})</option>` : ''}<option value="${fmt(new Date(Date.now() + 7 * 864e5))}">일주일 뒤</option><option value="${fmt(new Date(Date.now() + 30 * 864e5))}">한 달 뒤</option></select></div>
       <div class="row" style="margin-top: 8px"><button class="btn small" onclick="sendLetter()">보내기</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
+  } else if (sheet && sheet.ask) {
+    if (!sh.querySelector('#askIn')) sh.innerHTML = `<div class="card" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
+      <div style="font-size:17px;font-weight:800;margin-bottom:12px">${esc3(sheet.ask.title)}</div>
+      <input id="askIn" maxlength="${sheet.ask.max}" placeholder="${esc3(sheet.ask.ph)}" value="${esc3(sheet.ask.value)}" onkeydown="if(event.key==='Enter')askDone()">
+      <div class="row" style="margin-top:16px"><button class="btn small" onclick="askDone()">확인</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
   } else if (sheet && sheet.profile) {
     if (!sh.querySelector('#pfMe')) sh.innerHTML = `<div class="card pf" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
       <div style="font-size:17px;font-weight:800;margin-bottom:8px">우리 정보</div>
@@ -1138,7 +1181,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     <div class="plan" style="margin-top: 0">
       <div class="small" style="margin-bottom: 12px">초대 링크를 보내고, 상대가 그 링크를 <b>누르기만 하면</b> 연결돼요. 코드를 적을 필요 없어요. ${linkMsg}</div>
       <div class="row"><button class="btn small" onclick="inviteNow()">💌 상대에게 초대 보내기</button></div>
-      <div class="small" style="margin-top: 12px;text-align:center"><a href="#" onclick="joinCouple();return false">링크 대신 코드를 받았어요</a></div>
+      <div class="small" style="margin-top: 12px;text-align:center"><a href="#" style="display:inline-block;padding:8px" onclick="ask('상대가 보내준 초대 코드 6자리', '', 6, '예: AB12CD', v => { if (v) joinCouple(v); });return false">링크 대신 코드를 받았어요</a></div>
     </div>` : linked() ? `
     <div class="plan" style="margin-top: 0"><div class="head" style="margin: 0"><span>💞 <b>연결됨</b> <span class="small">코드 ${S.couple}</span></span><button class="mini sub" onclick="unlinkCouple()">연결 끊기</button></div></div>` : `
     <div class="plan" style="margin-top: 0">
@@ -1160,6 +1203,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="head"><span class="small">${md(p.date)}(${dow(p.date)}) ${timeLabel(p.time)} · ${p.area} · ${p.mode === 'car' ? '차량' : '도보'}</span>
       <span style="display:flex;gap: 8px;flex:none">${p.done ? '<span class="small">다녀옴 ✓</span>' : `<button class="mini" onclick="planDone(${p.id})">다녀왔어</button><button class="mini sub" onclick="planDel(${p.id})">취소</button>`}</span></div>
       <ol>${p.stops.map(s => `<li>${s.at != null ? `<span class="small">${hm(s.at)}</span> ` : ''}<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>${s.park ? ` <span class="small">🅿️ ${s.park}</span>` : ''}</li>`).join('')}</ol>
+      <a href="#" class="small" style="display:inline-block;padding: 8px 0 0" onclick="sharePlan(${p.id});return false">📸 그림으로 공유</a>
       ${p.done ? `<div class="feel" style="margin-top: 8px">${p.feel ? '' : '<div class="small">어땠어?</div>'}<div style="display:flex;align-items:center;gap: 8px;flex-wrap:wrap">${p.feel ? `<span style="font-size:22px">${p.feel}</span>` : ['😍', '😊', '🙂', '😐', '😢'].map(f => `<button onclick="setFeel(${p.id},'${f}')">${f}</button>`).join('')}${p.memo ? `<span class="small">${esc2(p.memo)}</span>` : ''}</div><a href="#" class="small" style="display:inline-block;padding: 8px 0" onclick="setMemo(${p.id});return false">${p.memo ? '한 줄 고치기' : '한 줄 남기기'}</a></div>` : ''}
     </div>`).join('')
     : '<div class="small" style="margin: 12px 2px">코스 탭에서 코스를 정하면 여기에 잡혀요.</div>';
@@ -1194,7 +1238,7 @@ $('pet').onclick = () => {                            // 새 편지가 있으면
   const un = S.letters.filter(l => !mineL(l) && !l.read && !lockedL(l))[0];
   if (un) readLetter(un.id); else openSheet({ write: 1 });
 };
-$('nameBtn').onclick = () => { const n = prompt('이름을 지어 주세요', S.name); if (n && n.trim()) { S.name = n.trim().slice(0, 8); render(); } };
+$('nameBtn').onclick = () => ask('이름을 지어 주세요', S.name, 8, '', n => { if (n) { S.name = n.slice(0, 8); render(); } });
 $('reset').onclick = e => { e.preventDefault(); if (confirm('처음부터 다시 할까요?' + (S.couple ? ' 연결도 끊어져요.' : ''))) { stopSync(); S = fresh(); R = null; say = ''; cal = { y: +S.date.slice(0, 4), m: +S.date.slice(5, 7) - 1 }; render(); loadWeather(); } };
 // ── 알림 ──
 // 앱이 열려 있거나 뒤에 떠 있을 때만 알린다. 앱을 완전히 닫았을 때의 알림은 서버에서 보내야 해서 아직 없다.
@@ -1326,7 +1370,7 @@ async function createCouple() {
   members = []; linkMsg = '코드를 만들지 못했어요. 다시 눌러 주세요.'; render();
 }
 async function joinCouple(given) {
-  const code = (given || prompt('상대가 보내준 초대 코드 6자리를 입력하세요') || '').trim().toUpperCase();
+  const code = (given || '').trim().toUpperCase();
   if (!code) return;
   linkMsg = '연결하는 중…'; render();
   if (!(await fbReady())) { linkMsg = '서버에 연결하지 못했어요.'; return render(); }
@@ -1349,7 +1393,7 @@ function shareCode() {
   if (inApp) Mongle.share(text + ' ' + url);
   else if (navigator.share) navigator.share({ text, url }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => { linkMsg = '초대 링크를 복사했어요.'; render(); });
-  else prompt('이 링크를 상대에게 보내 주세요', url);
+  else { linkMsg = '이 주소를 상대에게 보내 주세요: ' + url; render(); }
 }
 
 render();
