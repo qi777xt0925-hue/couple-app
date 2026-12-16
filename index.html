@@ -17,10 +17,10 @@
 <link rel="apple-touch-icon" href="img/3.png">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=522d3393120466a7901b5d9a03939ce8&libraries=services&autoload=false"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script defer src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=522d3393120466a7901b5d9a03939ce8&libraries=services&autoload=false"></script>
 <style>
   :root {
     --bg: #fff7f1; --card: #ffffff; --ink: #4a3730; --sub: #a08a80; --line: #f3e3d9;
@@ -449,10 +449,13 @@ function conditions() {
 
 // ── 카카오 검색 ──
 let svc = null;
+// 바깥 스크립트(Firebase·카카오 지도)는 화면을 먼저 그린 뒤에 받는다. 쓰는 쪽은 다 받을 때까지 기다린다
+const libsLoaded = new Promise(res => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', res, { once: true }) : res());
 const cache = {};
 function kakaoReady() {
-  return new Promise(res => {
+  return new Promise(async res => {
     if (svc) return res(true);
+    await libsLoaded;
     if (!window.kakao || !kakao.maps) return res(false);
     const t = setTimeout(() => res(false), 4000);
     kakao.maps.load(() => { clearTimeout(t); svc = new kakao.maps.services.Places(); res(true); });
@@ -1404,6 +1407,7 @@ const partner = () => members.find(u => u !== uid) || '_';
 const coupleDoc = () => db.collection('couples').doc(S.couple);
 async function fbReady() {
   if (db && uid) return true;
+  await libsLoaded;
   if (!window.firebase) return false;
   try {
     if (!firebase.apps.length) firebase.initializeApp(FB);
@@ -1593,8 +1597,10 @@ function afterIntro(here) {                            // 초대 링크로 들�
   joinCouple(code);
 }
 (async () => {
+  const seenAtStart = S.introSeen;
+  if (!seenAtStart) showIntro(0);                        // 안내는 서버를 기다리지 않고 바로 보여 준다
   { const ok = await fbReady(); if (S.couple) { if (ok) startSync(); else { linkMsg = '서버에 연결하지 못했어요.'; render(); } } else if (ok) render(); }
-  if (!S.introSeen) showIntro(0); else afterIntro();
+  if (seenAtStart) afterIntro();                         // 처음 온 사람은 안내를 다 본 뒤에 이어진다
 })();
 </script>
 </body>
