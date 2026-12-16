@@ -45,11 +45,15 @@ if [ "${SHARE_CHECK:-}" = 1 ] && tap_text "초대 보내고"; then
   cat emu-out/share-focus.txt
   grep -qi "mongle" emu-out/share-focus.txt || { adb shell input keyevent KEYCODE_BACK; sleep 3; }
   # 상대가 들어와 한마디를 남기고 질문에 답하면, 앱을 열지 않아도 알림이 오는지(서버를 거치는 진짜 경로)
-  sleep 4; adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am kill com.mongle.couple; sleep 2
+  sleep 4; adb shell input keyevent KEYCODE_HOME; sleep 3      # 앱을 끄지 않고 뒤로만 보낸다(가장 흔한 상태)
   adb shell cmd jobscheduler run -f com.mongle.couple 1 || true; sleep 10     # 상대가 들어오기 전 상태를 한 번 확인해 둔다(하트 기준점)
   CODE=$(adb shell run-as com.mongle.couple cat shared_prefs/mongle.xml | grep -o 'code&quot;:&quot;[A-Z0-9]*' | grep -o '[A-Z0-9]*$' | head -1)
   echo "초대 코드 길이: ${#CODE}"
   if [ -n "$CODE" ] && node .github/partner.mjs "$CODE" "$(adb shell date +%Y-%m-%d | tr -d '\r')"; then
+    # 확인 작업을 돌리기 전: 뒤에 살아 있는 앱이 소식을 받아 스스로 알림을 띄우는지
+    sleep 20
+    adb shell dumpsys notification --noredact | grep -q "한마디를 남겼어요" && echo "뒤에 둔 채(작업 전) 한마디 알림: 뜸" || echo "뒤에 둔 채(작업 전) 한마디 알림: 아직 없음"
+    adb shell pidof com.mongle.couple | sed "s/^/앱 프로세스: /" || echo "앱 프로세스: 없음"
     adb shell cmd jobscheduler run -f com.mongle.couple 1 || true
     sleep 15
     adb shell cmd statusbar expand-notifications; sleep 3
