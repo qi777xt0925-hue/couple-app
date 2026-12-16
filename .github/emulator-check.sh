@@ -18,6 +18,14 @@ adb shell input tap 540 1862; sleep 4
 adb exec-out screencap -p > emu-out/2-after-skip.png
 adb shell input tap 540 250; sleep 3
 adb exec-out screencap -p > emu-out/3-home.png
+# 한마디 칸을 눌러 키보드를 띄운다: 입력 칸이 키보드에 가려지지 않는지, 글자가 들어가는지
+adb shell input tap 370 1420; sleep 4
+adb shell input text "hello"; sleep 2
+adb exec-out screencap -p > emu-out/3a-keyboard.png
+adb shell dumpsys input_method | grep -o "mInputShown=[a-z]*" | head -1 > emu-out/keyboard.txt || true
+cat emu-out/keyboard.txt
+if grep -q "mInputShown=true" emu-out/keyboard.txt; then adb shell input keyevent KEYCODE_BACK; sleep 3; fi
+adb exec-out screencap -p > emu-out/3a-keyboard-closed.png
 # 위젯 추가하기 → 시스템의 추가 창이 뜨는지 → 자동으로 추가 → 홈 화면에 놓인 위젯
 adb shell input tap 204 1855; sleep 5
 adb exec-out screencap -p > emu-out/3b-pin-dialog.png
