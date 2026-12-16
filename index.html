@@ -907,7 +907,11 @@ function sendDoodle() {
   S.letters = capLetters(trimDoodles(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '낙서', open: '', read: false, n: 1, img })));
   addLog('낙서를 남겼어 🎨'); wgHtml = ''; sheet = null; hearts(2); render();
 }
-const QUICK = ['보고 싶어 🥺', '뭐 해? 👀', '밥 먹었어? 🍚', '오늘도 화이팅 💪', '잘 자 🌙', '콕 👉'];
+// 빠른 한마디: 시간대에 맞는 말을 앞에 둔다
+const quickNow = () => { const h = new Date().getHours();
+  const t = h < 5 ? ['아직 안 자? 🌙', '잘 자 🌙'] : h < 10 ? ['잘 잤어? ☀️', '좋은 아침 🌤️', '오늘도 화이팅 💪'] : h < 14 ? ['밥 먹었어? 🍚', '점심 뭐 먹어? 🍜'] : h < 18 ? ['뭐 해? 👀', '조금만 더 힘내 💪'] : h < 22 ? ['저녁 먹었어? 🍚', '오늘 어땠어? 🫶', '집에 잘 갔어? 🏠'] : ['잘 자 🌙', '오늘도 수고했어 🫶'];
+  return ['보고 싶어 🥺'].concat(t, ['사랑해 ❤️', '콕 👉']); };
+let QUICK = quickNow();
 function quickNote(i) { noteDraft = QUICK[i]; sendNote(); }
 function sendNote() {
   const text = noteDraft.trim().slice(0, 60); if (!text) return;
@@ -1178,7 +1182,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
       + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
       + (here() ? `<button class="btn small" style="margin-top: 12px;width:100%" onclick="pokeNow()">🟢 ${yn()}도 지금 여기 있어요 · 👉 콕 찌르기</button>` : '')
-      + `<div class="quick">${QUICK.map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
+      + `<div class="quick">${(QUICK = quickNow()).map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
       + (noWidget() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>📌 홈 화면에 위젯 두기</b><br>${pinMsg || '앱을 열지 않아도 ' + yn() + '의 한마디와 낙서가 홈 화면에 보여요.'}</div><button class="btn small" onclick="pinWidget()">위젯 추가하기</button></div>` : '')
       + (a2hs() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>📌 홈 화면에 몽글이 두기</b><br>${isIOS ? '아래 공유 버튼(⬆️)을 누르고 “홈 화면에 추가”를 고르면 앱처럼 바로 열려요.' : '주소를 치지 않고 앱처럼 바로 열 수 있어요.'}</div><div class="row">${installEv ? '<button class="btn small" onclick="installNow()">홈 화면에 추가</button>' : ''}<button class="btn small sub" onclick="S.a2hsOff=true;wgHtml='';save();render()">괜찮아요</button></div></div>` : '')
       + (mine && !linked() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>아직 전해지지 않았어요.</b> 초대를 보내면 ${yn()} 폰에서 방금 남긴 ${mine.img ? '낙서' : '한마디'}부터 보여요.</div><button class="btn small" onclick="inviteNow()">💌 초대 보내고 전하기</button></div>` : mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.heart ? `${ga(yn())} ❤️ 눌렀어요` : mine.read ? '읽었어요' : '아직 안 읽었어요'}${hearted > 1 ? ` · 받은 하트 ${hearted}개` : ''}</div>` : '');
