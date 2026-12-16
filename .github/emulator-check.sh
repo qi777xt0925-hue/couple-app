@@ -146,6 +146,7 @@ sleep 10
 adb shell dumpsys notification --noredact | grep -E "android.title|android.text" > emu-out/notif3.txt || true
 grep -q "3일 남았어요" emu-out/notif3.txt && echo "3일 전 알림: 뜸" || { echo "3일 전 알림이 뜨지 않았습니다"; NOTIF_FAIL=1; }
 adb shell cmd statusbar expand-notifications; sleep 3
+adb exec-out screencap -p > emu-out/8a-before-anniv-tap.png
 tap_text "3일 남았어요" || true; sleep 12
 adb shell dumpsys window | grep mCurrentFocus || true
 adb exec-out screencap -p > emu-out/8b-after-anniv-tap.png

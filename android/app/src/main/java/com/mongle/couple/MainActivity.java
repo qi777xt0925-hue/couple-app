@@ -120,15 +120,22 @@ public class MainActivity extends Activity {
     }
 
     /** 초대 링크(?c=코드)로 열렸으면 그 주소를, 아니면 첫 화면을 연다. */
-    private static String startUrl(Intent in) {
+    private String startUrl(Intent in) {
         Uri d = in == null ? null : in.getData();
-        return d != null && d.toString().startsWith(HOME) ? d.toString() : HOME;
+        android.content.SharedPreferences p = Store.prefs(this);
+        String link = p.getString("link", null);
+        boolean fresh = link != null && System.currentTimeMillis() - p.getLong("linkT", 0) < 12 * 3600 * 1000L;
+        if (d != null && d.toString().startsWith(HOME)) { if (link != null) p.edit().remove("link").apply(); return d.toString(); }
+        // 알림을 눌러 열었는데 주소가 안 붙어 온 경우(알림 묶음): 적어 둔 곳으로 간다. 아이콘으로 연 것은 건드리지 않는다
+        if (in != null && in.getBooleanExtra("n", false) && fresh) { p.edit().remove("link").apply(); return HOME + link; }
+        return HOME;
     }
 
     @Override
     protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
-        if (in.getData() != null) web.loadUrl(startUrl(in));
+        String u = startUrl(in);
+        if (in.getData() != null || !u.equals(HOME)) web.loadUrl(u);
     }
 
     @Override

@@ -179,8 +179,12 @@ public class Refresh extends JobService {
     private static void post(Context c, int id, String title, String text, String link) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
-        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (link != null) open.setData(android.net.Uri.parse(MainActivity.HOME + link));
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("n", true);
+        if (link != null) {
+            open.setData(android.net.Uri.parse(MainActivity.HOME + link));
+            // 알림이 묶여 있으면 다른 알림의 주소 없는 신호로 열릴 수 있다 → 갈 곳을 따로 적어 둔다
+            Store.prefs(c).edit().putString("link", link).putLong("linkT", System.currentTimeMillis()).apply();
+        }
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_mail).setContentTitle(title).setContentText(text).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
@@ -191,7 +195,7 @@ public class Refresh extends JobService {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
         boolean note = w.optInt("n") == 1, pic = !w.optString("img").isEmpty();
-        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("n", true);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_mail)
                 .setContentTitle(you + (pic ? " 님이 낙서를 남겼어요" : note ? " 님이 한마디를 남겼어요" : " 님의 편지가 도착했어요"))
