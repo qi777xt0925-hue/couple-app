@@ -1141,7 +1141,8 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
   $('where').textContent = locMsg || `📍 ${S.area} 근처 기준`;
   $('start').innerHTML = Array.from({ length: 13 }, (_, i) => i + 10).map(h => `<option value="${h}" ${h === S.start ? 'selected' : ''}>${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시</option>`).join('');
   $('hours').innerHTML = HOURS.map(h => `<option value="${h}" ${h === S.hours ? 'selected' : ''}>${h}시간</option>`).join('');
-  $('spanText').textContent = `${hm(S.start)}에 만나서 ${hm(S.start + S.hours)}쯤 헤어져요`;
+  { const nowH = new Date().getHours(), late = S.date === t && nowH >= S.start, nextH = nowH + 1;       // 오늘인데 만나는 시각이 이미 지났으면 한 번에 고치게 한다
+    $('spanText').innerHTML = `${hm(S.start)}에 만나서 ${hm(S.start + S.hours)}쯤 헤어져요` + (late ? `<br><span style="color:var(--peach-deep)">지금은 ${nowH < 12 ? '오전' : '오후'} ${nowH > 12 ? nowH - 12 : nowH}시예요.</span> ` + (nextH <= 22 && nextH >= 10 ? `<a href="#" onclick="S.start=${nextH};save();render();return false">${nextH < 12 ? '오전' : '오후'} ${nextH > 12 ? nextH - 12 : nextH}시로 바꾸기</a> · ` : '') + `<a href="#" onclick="pickDay(fmt(new Date(Date.now()+864e5)));return false">내일로 잡기</a>` : ''); }
   $('modes').innerHTML = Object.keys(MODES).map(k => `<button class="chip ${S.mode === k ? 'on' : ''}" onclick="setCond('mode','${k}')">${MODES[k]}</button>`).join('');
   $('foods').innerHTML = FOODS.map(f => `<button class="chip ${S.foods.includes(f) ? 'on' : ''}" onclick="toggleFood('${f}')">${f}</button>`).join('');
   $('cats').innerHTML = WANTS.map(c => `<button class="chip ${S.cats.includes(c) ? 'on' : ''}" onclick="toggleCat('${c}')">${c}</button>`).join('');
