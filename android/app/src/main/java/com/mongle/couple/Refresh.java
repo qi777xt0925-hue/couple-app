@@ -113,6 +113,8 @@ public class Refresh extends JobService {
 
         long id = num(best, "id");
         JSONObject w = new JSONObject().put("id", id).put("t", bestT).put("text", str(best, "text")).put("n", (int) num(best, "n"));
+        String img = str(best, "img");
+        if (img.startsWith("data:image/png;base64,")) w.put("img", img.substring(22));
         s.put("w", w);
         Store.saveState(c, s);
         LetterWidget.updateAll(c);
@@ -122,12 +124,12 @@ public class Refresh extends JobService {
     private static void notifyNew(Context c, String you, JSONObject w) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
-        boolean note = w.optInt("n") == 1;
+        boolean note = w.optInt("n") == 1, pic = !w.optString("img").isEmpty();
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_mail)
-                .setContentTitle(you + (note ? " 님이 한마디를 남겼어요" : " 님의 편지가 도착했어요"))
-                .setContentText(note ? w.optString("text") : "눌러서 읽어 보세요")
+                .setContentTitle(you + (pic ? " 님이 낙서를 남겼어요" : note ? " 님이 한마디를 남겼어요" : " 님의 편지가 도착했어요"))
+                .setContentText(pic ? "홈 화면 위젯에서 볼 수 있어요" : note ? w.optString("text") : "눌러서 읽어 보세요")
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         try { nm.notify(1, b.build()); } catch (Exception ignored) {}

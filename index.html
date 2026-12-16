@@ -95,6 +95,9 @@
   .wg .f { font-size: 11.5px; opacity: .85; margin-top: 3px; }
   .note { display: flex; gap: 6px; margin-top: 8px; }
   .note input { flex: 1; min-width: 0; border: 1.5px solid var(--line); border-radius: 999px; padding: 10px 14px; font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
+  .wg .dd { width: 96px; height: 96px; margin: 2px 0; filter: none; display: block; }
+  .pad { background: linear-gradient(135deg, #f7ab8c, #e9825f); border-radius: 22px; display: block; width: 100%; aspect-ratio: 1; touch-action: none; }
+  .ddview { background: linear-gradient(135deg, #f7ab8c, #e9825f); border-radius: 22px; display: block; width: 100%; }
   .wg.empty { background: linear-gradient(135deg, #ffe6d9, #ffd3bf); color: var(--ink); box-shadow: var(--shadow); }
   .env { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff8ef; border: 1.5px solid #f0dcc2; border-radius: 16px; padding: 12px 14px; margin-top: 8px; font: inherit; cursor: pointer; color: var(--ink); }
   .env.new { background: #fff1f0; border-color: var(--peach); }
@@ -353,7 +356,7 @@ function nativeSync() {
     const u = window.firebase && firebase.apps.length ? firebase.auth().currentUser : null;
     const w = S.letters.filter(l => !mineL(l) && !lockedL(l)).slice(-1)[0];
     const j = JSON.stringify({ code: S.couple || '', uid: uid || '', rt: u ? u.refreshToken : '', key: FB.apiKey, project: FB.projectId, you: yn(),
-      w: w ? { id: w.id, t: w.t, text: w.text, n: w.n ? 1 : 0 } : null });
+      w: w ? { id: w.id, t: w.t, text: w.text, n: w.n ? 1 : 0, img: ddOk(w) ? w.img.slice(22) : '' } : null });
     if (j !== nativeLast) { nativeLast = j; Mongle.sync(j); }
   } catch (e) { console.warn(e); }
 }
@@ -831,6 +834,24 @@ function sendLetter() {
 }
 // 한마디: 10초 만에 남기는 짧은 쪽지. 편지와 같은 길로 가되 n:1 로 표시하고, 상대 홈 맨 위 카드에 바로 뜬다
 let noteDraft = '', wgHtml = '';
+// 낙서: 흰 선만 있는 작은 투명 그림(240px). 상대가 보낸 값이라 형식을 확인하고만 쓴다
+const ddOk = l => !!l && typeof l.img === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(l.img) && l.img.length < 60000;
+const trimDoodles = a => { let keep = 6; return a.slice().reverse().map(l => l.img && keep-- <= 0 ? (({ img, ...r }) => r)(l) : l).reverse(); };   // 그림은 최근 6장만 남긴다(문서 크기)
+let ddDirty = false;
+function ddStart() {
+  const c = $('pad'); if (!c) return; const x = c.getContext('2d'); let on = false, px = 0, py = 0;
+  x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.fillStyle = '#fff'; ddDirty = false;
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); on = true; [px, py] = at(e); x.beginPath(); x.arc(px, py, 4.5, 0, 7); x.fill(); ddDirty = true; };
+  c.onpointermove = e => { if (!on) return; const [nx, ny] = at(e); x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; };
+  c.onpointerup = c.onpointercancel = () => { on = false; };
+}
+function ddClear() { const c = $('pad'); c.getContext('2d').clearRect(0, 0, c.width, c.height); ddDirty = false; }
+function sendDoodle() {
+  if (!ddDirty) return; const img = $('pad').toDataURL('image/png'); if (img.length >= 60000) { alert('그림이 너무 복잡해요. 조금만 지우고 다시 보내 주세요.'); return; }
+  S.letters = trimDoodles(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '낙서', open: '', read: false, n: 1, img })).slice(-80);
+  addLog('낙서를 남겼어 🎨'); wgHtml = ''; sheet = null; hearts(2); render();
+}
 function sendNote() {
   const text = noteDraft.trim().slice(0, 60); if (!text) return;
   S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: '', read: false, n: 1 }).slice(-80);
@@ -992,17 +1013,17 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
 
   // 홈: 편지함
   const got = S.letters.filter(l => !mineL(l)), unread = got.filter(l => !l.read && !lockedL(l)), nextD = S.plans.filter(p => !p.done && p.date > today()).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const row = l => `<button class="env ${!mineL(l) && !l.read && !lockedL(l) ? 'new' : ''}" onclick="readLetter(${l.id})"><span class="ic">${lockedL(l) ? '🔒' : l.n ? '💬' : !mineL(l) && !l.read ? '💌' : '✉️'}</span><div>${mineL(l) ? `${yn()}에게 ${l.n ? '남긴 한마디' : '보낸 편지'}` : `${ga(yn())} ${l.n ? '남긴 한마디' : '보낸 편지'}`}<small>${lockedL(l) ? `${md(l.open)}에 열려요` : mineL(l) || l.read ? esc3(l.text.split('\n')[0]) : '아직 안 읽었어요'} · ${ago(l.t)}</small></div></button>`;
+  const row = l => `<button class="env ${!mineL(l) && !l.read && !lockedL(l) ? 'new' : ''}" onclick="readLetter(${l.id})"><span class="ic">${lockedL(l) ? '🔒' : l.img ? '🎨' : l.n ? '💬' : !mineL(l) && !l.read ? '💌' : '✉️'}</span><div>${mineL(l) ? `${yn()}에게 ${l.img ? '남긴 낙서' : l.n ? '남긴 한마디' : '보낸 편지'}` : `${ga(yn())} ${l.img ? '남긴 낙서' : l.n ? '남긴 한마디' : '보낸 편지'}`}<small>${lockedL(l) ? `${md(l.open)}에 열려요` : mineL(l) || l.read ? esc3(l.text.split('\n')[0]) : '아직 안 읽었어요'} · ${ago(l.t)}</small></div></button>`;
   { // 오늘의 편지·한마디 (위젯 모양): 상대가 보낸, 열 수 있는 가장 최근 것
     const w = got.filter(l => !lockedL(l)).slice(-1)[0], pic = `<img src="img/${level()}.png" alt="">`;
     const ago = t => { const d = Math.round((new Date(today()) - new Date(fmt(new Date(t)))) / 864e5); return d <= 0 ? '오늘' : d === 1 ? '어제' : d + '일 전'; };
-    const kind = w && w.n ? '한마디' : '편지', isNew = w && !w.read;
+    const kind = w && ddOk(w) ? '낙서' : w && w.n ? '한마디' : '편지', isNew = w && !w.read;
     const mine = S.letters.filter(l => mineL(l) && l.n).slice(-1)[0];
     const html = (w
-      ? `<button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div><div class="t">${esc3(w.text)}</div><div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button>`
+      ? `<button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div>${ddOk(w) ? `<img class="dd" src="${w.img}" alt="낙서">` : `<div class="t">${esc3(w.text)}</div>`}<div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button>`
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
-      + `<div class="note"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button></div>`
-      + (mine ? `<div class="small" style="margin:6px 4px 0">내가 남긴 한마디: “${esc3(mine.text)}” · ${mine.read ? '읽었어요' : '아직 안 읽었어요'}</div>` : '');
+      + `<div class="note"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
+      + (mine ? `<div class="small" style="margin:6px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.read ? '읽었어요' : '아직 안 읽었어요'}</div>` : '');
     if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
   }
@@ -1020,10 +1041,18 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="from">${ga(mn())}</div>
       <div class="field" style="border-top:1px solid #f0e2c8"><label>언제 열게</label><select id="lopen" onchange="draft.open=this.value"><option value="">받자마자</option>${nextD ? `<option value="${nextD.date}">다음 데이트 날 (${md(nextD.date)})</option>` : ''}<option value="${fmt(new Date(Date.now() + 7 * 864e5))}">일주일 뒤</option><option value="${fmt(new Date(Date.now() + 30 * 864e5))}">한 달 뒤</option></select></div>
       <div class="row" style="margin-top:8px"><button class="btn small" onclick="sendLetter()">보내기</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
+  } else if (sheet && sheet.draw) {
+    if (!sh.querySelector('canvas')) {
+      sh.innerHTML = `<div class="paper" onclick="event.stopPropagation()"><div class="to">${yn()}에게 낙서</div>
+        <canvas id="pad" class="pad" width="240" height="240"></canvas>
+        <div class="small" style="margin-top:6px">손가락으로 그려요. 상대 홈 화면에 이대로 떠요.</div>
+        <div class="row" style="margin-top:8px"><button class="btn small" onclick="sendDoodle()">보내기</button><button class="btn small sub" onclick="ddClear()">지우기</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
+      ddStart();
+    }
   } else if (rl) {
-    sh.innerHTML = `<div class="paper" onclick="event.stopPropagation()"><div class="to">${mineL(rl) ? yn() : mn()}에게</div><div class="body">${esc3(rl.text)}</div>
+    sh.innerHTML = `<div class="paper" onclick="event.stopPropagation()"><div class="to">${mineL(rl) ? yn() : mn()}에게</div>${ddOk(rl) ? `<img class="ddview" src="${rl.img}" alt="낙서">` : `<div class="body">${esc3(rl.text)}</div>`}
       <div class="from">${md(fmt(new Date(rl.t)))} · ${ga(mineL(rl) ? mn() : yn())}${rl.open ? `<br>${lockedL(rl) ? `🔒 ${nun(yn())} ${md(rl.open)}에 열 수 있어요` : `${md(rl.open)}에 열린 편지`}` : ''}</div>
-      <div class="row" style="margin-top:8px"><button class="btn small sub" onclick="openSheet(null)">닫기</button>${mineL(rl) ? '' : '<button class="btn small" onclick="openSheet({write:1})">답장 쓰기</button>'}</div></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn small sub" onclick="openSheet(null)">닫기</button>${mineL(rl) ? '' : rl.img ? '<button class="btn small" onclick="openSheet({draw:1})">낙서로 답하기</button>' : '<button class="btn small" onclick="openSheet({write:1})">답장 쓰기</button>'}</div></div>`;
   } else if (!sheet) sh.innerHTML = '';
 
   // 홈: 기분, 오늘의 질문
@@ -1161,7 +1190,7 @@ async function fbReady() {
 function sharedOf() {
   const p = partner();
   return JSON.parse(JSON.stringify({
-    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, letters: S.letters.map(l => l.by === 'me' ? { ...l, by: uid } : l), plans: S.plans,
+    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, letters: trimDoodles(S.letters).map(l => l.by === 'me' ? { ...l, by: uid } : l), plans: S.plans,
     proposal: R ? { date: S.date, start: S.start, hours: S.hours, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
   }));
 }

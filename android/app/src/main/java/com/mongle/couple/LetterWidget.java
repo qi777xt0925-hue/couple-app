@@ -6,6 +6,10 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -32,6 +36,7 @@ public class LetterWidget extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         JSONObject s = Store.state(c), w = s.optJSONObject("w");
         String you = s.optString("you", "상대");
+        v.setViewVisibility(R.id.doodle, View.GONE);
         if (s.optString("code").isEmpty()) {
             v.setTextViewText(R.id.label, "오늘의 한마디");
             v.setTextViewText(R.id.text, "앱을 열어 상대와 연결해 주세요");
@@ -41,14 +46,26 @@ public class LetterWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.text, "아직 받은 게 없어요");
             v.setTextViewText(R.id.foot, "먼저 한마디 남겨 볼까요?");
         } else {
-            String ago = ago(w.optLong("t")), kind = w.optInt("n") == 1 ? "한마디" : "편지";
+            Bitmap pic = doodle(w.optString("img"));
+            String ago = ago(w.optLong("t")), kind = pic != null ? "낙서" : w.optInt("n") == 1 ? "한마디" : "편지";
             v.setTextViewText(R.id.label, ("오늘".equals(ago) ? "오늘의 " : "최근 ") + kind);
-            v.setTextViewText(R.id.text, w.optString("text"));
+            v.setTextViewText(R.id.text, pic != null ? you + "의 낙서" : w.optString("text"));
+            if (pic != null) { v.setImageViewBitmap(R.id.doodle, pic); v.setViewVisibility(R.id.doodle, View.VISIBLE); }
             v.setTextViewText(R.id.foot, ago + " · " + you);
         }
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
+    }
+
+    /** 낙서(작은 투명 PNG, base64). 이상한 값이면 그림 없이 글자만 보여 준다. */
+    private static Bitmap doodle(String b64) {
+        if (b64 == null || b64.isEmpty() || b64.length() > 60000) return null;
+        try {
+            byte[] raw = Base64.decode(b64, Base64.DEFAULT);
+            Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            return bm != null && bm.getWidth() <= 512 && bm.getHeight() <= 512 ? bm : null;
+        } catch (Exception e) { return null; }
     }
 
     private static String ago(long t) {
