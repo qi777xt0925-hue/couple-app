@@ -1038,7 +1038,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     ${q.mine ? `<div class="ans"><b>${mn()}</b>${esc(q.mine)}</div>` : box('mine', '내 답 적기')}
     ${both ? `<div class="ans"><b>${yn()}</b>${esc(q.yours)}</div>`
       : linked() ? `<div class="small" style="margin-top:8px">${q.yours ? `${nun(yn())} 답했어요. 나도 답하면 서로 보여요.` : q.mine ? `${yn()} 답을 기다리는 중이에요.` : '둘 다 답해야 서로의 답이 보여요.'}</div>`
-      : q.yours ? '<div class="small" style="margin-top:8px">상대 답은 내가 답하면 보여요.</div>' : box('yours', `${yn()} 답 적기`)}
+      : '<div class="small" style="margin-top:8px">상대와 연결하면 상대도 자기 폰에서 답해요. 둘 다 답하면 서로 보여요.</div>'}
     ${old.length ? `<div class="small" style="margin-top:10px"><a href="#" onclick="qaOpen=!qaOpen;render();return false">지난 질문 ${old.length}개 ${qaOpen ? '접기' : '보기'}</a></div>` : ''}
     ${qaOpen ? old.slice(0, 20).map(x => `<div class="ans"><b>${md(x.date)} · ${x.q}</b>${mn()}: ${esc(x.a[meK] || '')}<br>${yn()}: ${esc(Object.entries(x.a).filter(e => e[0] !== meK).map(e => e[1])[0] || '')}</div>`).join('') : ''}
   </div>`;
@@ -1057,7 +1057,8 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
   const me = uid || 'me', canNotify = 'Notification' in window;
   $('news').innerHTML = `<div class="plan" style="margin-top:0">
     ${S.log.length ? `<div class="news">${S.log.slice(-5).reverse().map(e => `<div><b>${e.by === me ? mn() : yn()}</b> · ${e.text}<span>${ago(e.t)}</span></div>`).join('')}</div>` : '<div class="small">편지를 쓰거나 코스를 고르면 여기에 소식이 쌓여요.</div>'}
-    ${!canNotify ? '<div class="small" style="margin-top:8px">아이폰은 홈 화면에 추가한 앱에서 알림을 켤 수 있어요.</div>'
+    ${inApp ? '<div class="small" style="margin-top:8px">🔔 상대가 한마디나 편지를 남기면 폰 알림으로 알려줘요.</div>'
+      : !canNotify ? '<div class="small" style="margin-top:8px">아이폰은 홈 화면에 추가한 앱에서 알림을 켤 수 있어요.</div>'
       : Notification.permission === 'granted' ? '<div class="small" style="margin-top:8px">🔔 알림 켜짐 — 앱이 열려 있거나 뒤에 떠 있을 때 상대 소식을 알려줘요.</div>'
       : Notification.permission === 'denied' ? '<div class="small" style="margin-top:8px">알림이 막혀 있어요. 브라우저 설정에서 풀 수 있어요.</div>'
       : '<div class="row" style="margin-top:10px"><button class="btn small sub" onclick="askNotify()">🔔 상대 소식 알림 켜기</button></div>'}
