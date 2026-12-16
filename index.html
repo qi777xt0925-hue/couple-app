@@ -1496,8 +1496,15 @@ function startSync() {
     if (first || d.by !== uid) { if (d.by !== uid) applyRemote(d.shared || {}); }
     if (had === 1 && members.length === 2) { say = '둘이 연결됐어!<br>이제 편지를 전해 줄 수 있어.'; setTimeout(() => { say = ''; render(); }, 8000); hearts(6); }
     if (first) setTimeout(beat, 500);
+    const wasFirst = first;
     first = false; synced = true;
     lastJSON = JSON.stringify(sharedOf());
+    if (wasFirst) {                                      // 인터넷 없이 남기고 앱을 껐던 글·읽음·하트·질문 답이 서버에 없으면 지금 올린다
+      const sh0 = d.shared || {}, rl = new Map((sh0.letters || []).map(l => [l.id, l])), myQa = qaToday().mine;
+      const behind = S.letters.some(l => { const r = rl.get(l.id); return !r || (l.read && !r.read) || (l.heart && !r.heart); })
+        || (myQa && !((sh0.qa || {}).date === today() && ((sh0.qa || {}).a || {})[uid]));
+      if (behind) { lastJSON = ''; schedulePush(); }
+    }
     linkMsg = ''; render();
   }, e => { console.warn(e); linkMsg = '연결이 끊겼어요. 다시 시도해 주세요.'; synced = false; render(); });
 }
