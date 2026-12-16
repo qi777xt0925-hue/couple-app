@@ -1619,6 +1619,14 @@ function shareCode() {
     return out;
   }; }
 render();
+// 알림을 눌러 들어왔을 때(#qa) 오늘의 질문 칸으로 바로 내려간다
+function fromHash() {
+  if (location.hash !== '#qa') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!S.introSeen) return;
+  go('home'); setTimeout(() => { const el = $('daily'); if (el) { el.scrollIntoView({ block: 'center' }); } }, 300);
+}
+window.addEventListener('hashchange', fromHash); fromHash();
 loadWeather();
 
 const inKakao = /KAKAOTALK/i.test(navigator.userAgent);

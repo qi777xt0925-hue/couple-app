@@ -74,6 +74,10 @@ if [ -n "$B" ]; then set -- $(echo $B | tr -c '0-9' ' '); adb shell input tap $(
 adb shell input swipe 540 1900 540 500 400; sleep 2
 adb shell input swipe 540 1900 540 500 400; sleep 2
 adb exec-out screencap -p > emu-out/4-home-bottom.png
+# 질문 알림을 누른 것처럼(#qa) 열면 오늘의 질문 칸으로 가는지
+adb shell input swipe 540 600 540 2000 200; sleep 2
+adb shell am start -W -n com.mongle.couple/.MainActivity -a android.intent.action.VIEW -d "https://qi777xt0925-hue.github.io/couple-app/#qa"; sleep 5
+adb exec-out screencap -p > emu-out/4b-qa-deeplink.png
 adb shell input tap 405 2270; sleep 3
 adb exec-out screencap -p > emu-out/5-tab2.png
 # 코스를 실제로 짜 본다(앱 안에서 지도 검색이 되는지)

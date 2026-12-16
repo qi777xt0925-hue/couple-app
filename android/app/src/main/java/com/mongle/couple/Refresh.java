@@ -177,6 +177,7 @@ public class Refresh extends JobService {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (id == 2) open.setData(android.net.Uri.parse(MainActivity.HOME + "#qa"));      // 질문 알림을 누르면 오늘의 질문 칸으로 바로 간다
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_mail).setContentTitle(title).setContentText(text).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
