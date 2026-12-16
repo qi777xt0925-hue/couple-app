@@ -50,6 +50,12 @@ public class MainActivity extends Activity {
         st.setDatabaseEnabled(true);
         web.addJavascriptInterface(new Bridge(this), "Mongle");
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {      // 웹 쪽 오류를 폰 기록에 남긴다(문제 찾기용)
+                android.util.Log.d("mongle-web", m.messageLevel() + " " + m.message() + " @" + m.lineNumber());
+                return true;
+            }
+
             // 기본 창은 제목에 웹 주소가 나와서, 주소 없는 창으로 바꾼다
             @Override
             public boolean onJsAlert(WebView v, String url, String msg, final JsResult r) {
@@ -96,6 +102,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                android.util.Log.d("mongle-web", "load error " + err.getErrorCode() + " " + err.getDescription() + " " + req.getUrl());
                 if (!req.isForMainFrame()) return;
                 String html = "<meta name=viewport content='width=device-width,initial-scale=1'>"
                         + "<body style='font-family:sans-serif;background:#fff7f1;color:#4a3730;text-align:center;padding:80px 24px'>"

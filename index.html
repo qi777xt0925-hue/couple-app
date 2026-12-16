@@ -458,7 +458,7 @@ function kakaoReady() {
     if (svc) return res(true);
     await libsLoaded;
     if (!window.kakao || !kakao.maps) return res(false);
-    const t = setTimeout(() => res(false), 4000);
+    const t = setTimeout(() => res(false), 12000);        // 느린 데이터에서도 기다려 준다(4초로는 모자랐다)
     kakao.maps.load(() => { clearTimeout(t); svc = new kakao.maps.services.Places(); res(true); });
   });
 }

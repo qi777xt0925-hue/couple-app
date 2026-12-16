@@ -105,6 +105,7 @@ adb shell cmd jobscheduler run -f com.mongle.couple 1 > emu-out/job-run.txt 2>&1
 adb shell cmd jobscheduler run -f com.mongle.couple 2 >> emu-out/job-run.txt 2>&1 || true
 sleep 6
 adb logcat -d > emu-out/logcat.txt
+grep 'mongle-web' emu-out/logcat.txt > emu-out/web-console.txt || true
 grep -n "FATAL EXCEPTION" -A25 emu-out/logcat.txt > emu-out/crash.txt || true
 adb shell pidof com.mongle.couple > emu-out/pid.txt || true
 echo "pid: $(cat emu-out/pid.txt)"; echo "crash lines: $(wc -l < emu-out/crash.txt)"
