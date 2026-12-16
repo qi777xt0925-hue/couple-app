@@ -839,12 +839,13 @@ const QUESTIONS = ['요즘 제일 먹고 싶은 음식은?', '같이 가 보고 
   '계절 중 언제의 우리가 제일 좋아?', '같이 키우고 싶은 동물은?', '상대가 제일 멋있어 보일 때는?', '우리만의 규칙을 하나 만든다면?', '오늘 상대에게 해 주고 싶은 말은?',
   '나를 보면 떠오르는 색은?', '최근에 나 때문에 설렜던 순간은?', '같이 먹었던 것 중 또 먹고 싶은 메뉴는?', '자기 전에 마지막으로 하는 일은?', '하루 중 내 생각이 제일 나는 시간은?', '우리 둘이 닮은 점 하나는?', '우리 둘이 정반대인 점 하나는?', '내가 아플 때 해 줬으면 하는 것은?', '받았던 선물 중 제일 기억나는 것은?', '같이 찍고 싶은 사진 콘셉트는?', '요즘 빠져 있는 것은?', '내 연락을 기다렸던 적이 있다면 언제?', '처음 손잡았던 날 기억나?', '화가 났을 때 혼자 있고 싶어, 같이 있고 싶어?', '듣고 싶은 애칭이 있다면?', '내가 입었을 때 제일 좋았던 옷은?', '같이 가 보고 싶은 맛집 하나는?', '여행 가면 계획파야, 즉흥파야?', '생일에 꼭 하고 싶은 것은?', '어릴 때 살던 동네를 같이 간다면 보여 주고 싶은 곳은?', '요즘 제일 자주 쓰는 이모티콘은?', '상대에게 배우고 싶은 점은?', '내가 몰랐으면 하는 흑역사 하나는?', '같이 살게 된다면 꼭 지키고 싶은 것은?', '주말 아침에 일찍 일어나는 편이야?', '가장 편안하다고 느끼는 장소는?', '우리 첫 데이트를 다시 한다면 바꾸고 싶은 것은?', '나한테 처음 반한 순간은?', '노래방에서 꼭 부르는 노래는?', '요즘 제일 듣고 싶은 말은?', '밤새 얘기한다면 무슨 얘기를 하고 싶어?', '상대가 찍어 준 내 사진 중 제일 마음에 드는 것은?', '기분 안 좋을 때 티 나는 편이야?', '같이 도전해 보고 싶은 운동은?', '편의점에서 꼭 사는 것은?', '나와 닮은 캐릭터나 동물은?', '헤어질 때 제일 아쉬운 순간은?', '내가 자주 하는 말버릇은?', '같이 가 보고 싶은 축제나 공연은?', '겨울에 꼭 하고 싶은 것은?', '여름에 꼭 하고 싶은 것은?', '일주일 휴가가 생기면 어디로 갈까?', '내가 요리해 준다면 뭘 먹고 싶어?', '사과는 먼저 하는 편이야?', '가장 오래 기억하고 싶은 우리의 하루는?', '서로의 가족에게 해 주고 싶은 것은?', '스무 살의 나에게 한마디 한다면?', '요즘 잠은 잘 자?', '내가 질투했던 적, 눈치챘어?', '다음 달에 꼭 같이 하고 싶은 것은?', '최근에 본 것 중 나한테 보여 주고 싶었던 것은?', '통화가 좋아, 문자가 좋아?', '우리 사이를 노래 제목으로 말하면?', '선물 받을 때 실용적인 게 좋아, 예쁜 게 좋아?', '오늘 먹은 것 중 제일 맛있었던 것은?', '같이 맞추고 싶은 커플 아이템은?', '내가 가장 든든했던 순간은?', '어떤 칭찬이 제일 기분 좋아?', '다음 기념일은 어떻게 보내고 싶어?', '비밀 하나만 알려 준다면?', '요즘 제일 아끼는 물건은?', '혼자만의 시간은 얼마나 필요해?', '지금 당장 순간이동 한다면 어디로?', '내가 해 줬으면 하는 깜짝 이벤트는?', '우리 얘기로 영화를 만든다면 장르는?', '가장 좋아하는 내 표정은?', '피곤한 날 제일 위로가 되는 것은?', '같이 만들어 보고 싶은 음식은?', '어른이 됐다고 느낀 순간은?', '올해 가장 잘한 일은?', '같이 가 본 곳 중 제일 좋았던 곳은?', '요즘 나에게 바라는 점 하나는?', '밤 산책이 좋아, 낮 산책이 좋아?', '나한테 처음 연락했을 때 무슨 생각 했어?', '지금 가장 가고 싶은 카페 분위기는?', '서로에게 주는 이번 주 숙제 하나는?', '내가 웃을 때 어떤 기분이 들어?', '오랜만에 만난다면 제일 먼저 하고 싶은 것은?', '작년 이맘때의 우리와 달라진 점은?', '지금 이 순간 나에게 하고 싶은 말은?'];
 const todayQ = () => { const d = new Date(today() + 'T00:00:00'); return QUESTIONS[Math.floor(d / 864e5) % QUESTIONS.length]; };
+let notesOpen = false;
 let qaDraft = { mine: '', yours: '' }, qaOpen = false;
 // 내가 먼저 답했을 때 하루 한 번, 한마디로 조른다(상대 위젯·알림으로 간다)
 function nudgeQ() {
   if (S.qaNudge === today()) return;
   S.qaNudge = today();
-  S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '오늘의 질문 답해 줘 🙏', open: '', read: false, n: 1 }).slice(-80);
+  S.letters = capLetters(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '오늘의 질문 답해 줘 🙏', open: '', read: false, n: 1 }));
   addLog('질문 답을 졸랐어 👉'); wgHtml = ''; hearts(2); save(); render();
 }
 function qaToday() { if (S.qa.date !== today()) S.qa = { date: today(), mine: '', yours: '' }; return S.qa; }
@@ -871,13 +872,15 @@ let sheet = null, draft = { text: '', open: '' }, mailOpen = false;
 function openSheet(v) { sheet = v; render(); }
 function sendLetter() {
   const text = draft.text.trim().slice(0, 600); if (!text) return;
-  S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: draft.open, read: false }).slice(-80);
+  S.letters = capLetters(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: draft.open, read: false }));
   addLog(draft.open ? `${md(draft.open)}에 열리는 편지를 보냈어 💌` : '편지를 보냈어 💌');
   draft = { text: '', open: '' }; sheet = null; hearts(3); render();
 }
 // 한마디: 10초 만에 남기는 짧은 쪽지. 편지와 같은 길로 가되 n:1 로 표시하고, 상대 홈 맨 위 카드에 바로 뜬다
 let noteDraft = '', wgHtml = '';
 // 낙서: 흰 선만 있는 작은 투명 그림(240px). 상대가 보낸 값이라 형식을 확인하고만 쓴다
+// 긴 편지는 80통, 한마디·낙서는 60개까지 따로 센다(한마디가 쌓여 편지가 밀려 지워지지 않게)
+function capLetters(a) { const L = a.filter(l => !l.n).slice(-80), N = a.filter(l => l.n).slice(-60); return L.concat(N).sort((x, y) => x.t - y.t); }
 const ddOk = l => !!l && typeof l.img === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(l.img) && l.img.length < 60000;
 const trimDoodles = a => { let keep = 6; return a.slice().reverse().map(l => l.img && keep-- <= 0 ? (({ img, ...r }) => r)(l) : l).reverse(); };   // 그림은 최근 6장만 남긴다(문서 크기)
 let ddDirty = false;
@@ -892,14 +895,14 @@ function ddStart() {
 function ddClear() { const c = $('pad'); c.getContext('2d').clearRect(0, 0, c.width, c.height); ddDirty = false; }
 function sendDoodle() {
   if (!ddDirty) return; const img = $('pad').toDataURL('image/png'); if (img.length >= 60000) { alert('그림이 너무 복잡해요. 조금만 지우고 다시 보내 주세요.'); return; }
-  S.letters = trimDoodles(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '낙서', open: '', read: false, n: 1, img })).slice(-80);
+  S.letters = capLetters(trimDoodles(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text: '낙서', open: '', read: false, n: 1, img })));
   addLog('낙서를 남겼어 🎨'); wgHtml = ''; sheet = null; hearts(2); render();
 }
 const QUICK = ['보고 싶어 🥺', '뭐 해? 👀', '밥 먹었어? 🍚', '오늘도 화이팅 💪', '잘 자 🌙', '콕 👉'];
 function quickNote(i) { noteDraft = QUICK[i]; sendNote(); }
 function sendNote() {
   const text = noteDraft.trim().slice(0, 60); if (!text) return;
-  S.letters = S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: '', read: false, n: 1 }).slice(-80);
+  S.letters = capLetters(S.letters.concat({ id: Date.now(), t: Date.now(), by: uid || 'me', text, open: '', read: false, n: 1 }));
   addLog('한마디를 남겼어 💬'); noteDraft = ''; wgHtml = ''; hearts(2); render();
 }
 // 받은 한마디·낙서에 하트 한 번: 글을 안 써도 '봤어'를 돌려줄 수 있다
@@ -1173,11 +1176,12 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
   }
-  const all = S.letters.slice().reverse();
+  const all = S.letters.filter(l => !l.n).reverse(), notes = S.letters.filter(l => l.n).reverse();   // 긴 편지가 한마디에 묻히지 않게 따로 보여 준다
   $('mail').innerHTML = `<h2>편지함${unread.length ? ` <span style="font-size:13px;color:var(--peach-deep)">새 편지 ${unread.length}통</span>` : ''}</h2><div class="card">
     <div class="row"><button class="btn small" onclick="openSheet({write:1})">✏️ 편지 쓰기</button></div>
     ${all.length ? all.slice(0, mailOpen ? 40 : 2).map(row).join('') : `<div class="small" style="margin-top: 12px">${linked() ? '아직 주고받은 편지가 없어요. 첫 편지를 써 볼래요?' : '상대와 연결하면 쓴 편지가 상대 폰으로 전해져요.'}</div>`}
-    ${all.length > 2 ? `<div class="small" style="margin-top: 12px"><a href="#" onclick="mailOpen=!mailOpen;render();return false">${mailOpen ? '접기' : `편지 ${all.length}통 모두 보기`}</a></div>` : ''}
+    ${all.length > 2 ? `<div class="small" style="margin-top: 12px"><a href="#" style="display:inline-block;padding:8px 0" onclick="mailOpen=!mailOpen;render();return false">${mailOpen ? '접기' : `편지 ${all.length}통 모두 보기`}</a></div>` : ''}
+    ${notes.length ? `<div class="small" style="margin-top: 8px"><a href="#" style="display:inline-block;padding:8px 0" onclick="notesOpen=!notesOpen;render();return false">${notesOpen ? '한마디·낙서 접기' : `주고받은 한마디·낙서 ${notes.length}개 보기`}</a></div>${notesOpen ? notes.slice(0, 40).map(row).join('') : ''}` : ''}
   </div>`;
   const sh = $('sheet'), rl = sheet && sheet.read ? S.letters.find(x => x.id === sheet.read) : null;
   sh.hidden = !sheet; sh.onclick = () => openSheet(null);
@@ -1402,7 +1406,7 @@ function applyRemote(sh) {
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
   if ((sh.names || {})[p]) S.yourName = sh.names[p];
   { const m = new Map(); (sh.letters || []).concat(S.letters.map(l => l.by === 'me' ? { ...l, by: uid } : l)).forEach(l => { const o = m.get(l.id); m.set(l.id, o ? { ...o, read: o.read || l.read, ...(o.heart || l.heart ? { heart: true } : {}) } : l); });
-    const merged = [...m.values()].sort((a, b) => a.t - b.t).slice(-80), lost = merged.length !== (sh.letters || []).length || merged.some((l, i) => l.read !== sh.letters[i].read || !!l.heart !== !!sh.letters[i].heart);
+    const merged = capLetters([...m.values()].sort((a, b) => a.t - b.t)), lost = merged.length !== (sh.letters || []).length || merged.some((l, i) => l.read !== sh.letters[i].read || !!l.heart !== !!sh.letters[i].heart);
     S.letters = merged; if (lost) schedulePush(); }
   if (sh.qaLog) S.qaLog = sh.qaLog; if (sh.qaPaid) S.qaPaid = sh.qaPaid;
   if (sh.qa && sh.qa.date === today()) { const mine = qaToday().mine; S.qa = { date: sh.qa.date, mine: (sh.qa.a || {})[uid] || mine, yours: (sh.qa.a || {})[p] || '' }; qaSettle(); if (mine && !(sh.qa.a || {})[uid]) schedulePush(); }   // 동시에 답해서 내 답이 덮였으면 다시 올린다
