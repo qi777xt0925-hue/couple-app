@@ -153,9 +153,16 @@ public class MainActivity extends Activity {
      * 알림이 여러 개 묶여 있으면, 묶음을 눌렀을 때 주소 없이 앱만 열린다(안드로이드 15 에서 확인).
      * 질문 알림을 띄운 뒤 12시간 안에 앱이 앞에 나오면 오늘의 질문 칸으로 한 번 보낸다. 편지 쓰기 창은 스스로 열지 않는다.
      */
+    /** 앱 화면이 지금 보이는지(뒤로 내려가 있으면 false). */
+    static volatile boolean front = false;
+
+    @Override
+    protected void onPause() { super.onPause(); front = false; }
+
     @Override
     protected void onResume() {
         super.onResume();
+        front = true;
         why("resume", getIntent());
         try {
             android.content.SharedPreferences p = Store.prefs(this);

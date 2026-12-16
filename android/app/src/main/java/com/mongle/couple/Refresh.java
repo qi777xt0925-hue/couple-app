@@ -191,7 +191,7 @@ public class Refresh extends JobService {
         try { nm.notify(id, b.build()); } catch (Exception ignored) {}
     }
 
-    private static void notifyNew(Context c, String you, JSONObject w) {
+    static void notifyNew(Context c, String you, JSONObject w) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
         boolean note = w.optInt("n") == 1, pic = !w.optString("img").isEmpty();

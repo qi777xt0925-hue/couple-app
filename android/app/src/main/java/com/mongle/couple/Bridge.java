@@ -25,7 +25,12 @@ final class Bridge {
             JSONObject s = new JSONObject(json);
             Store.saveState(ctx, s);
             JSONObject w = s.optJSONObject("w");
-            if (w != null) Store.setSeen(ctx, w.optLong("id"));   // 앱이 열려 있을 때 온 건 알림을 따로 안 띄운다
+            if (w != null && w.optLong("id") != Store.seen(ctx)) {
+                Store.setSeen(ctx, w.optLong("id"));
+                // 화면에 떠 있을 때 온 건 알림을 안 띄운다. 뒤에 내려가 있을 때(화면은 안 보이는데 앱은 살아 있음) 온 건 지금 알린다.
+                // 전에는 이때도 "봤다"고만 적어서, 앱을 뒤로 보내 둔 사람은 알림을 못 받았다.
+                if (!MainActivity.front) Refresh.notifyNew(ctx, s.optString("you", "상대"), w);
+            }
             LetterWidget.updateAll(ctx);
         } catch (Exception ignored) {}
     }
