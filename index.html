@@ -399,7 +399,7 @@ function nativeSync() {
   try {
     const u = window.firebase && firebase.apps.length ? firebase.auth().currentUser : null;
     const w = S.letters.filter(l => !mineL(l) && !lockedL(l)).slice(-1)[0];
-    const j = JSON.stringify({ code: S.couple || '', uid: uid || '', rt: u ? u.refreshToken : '', key: FB.apiKey, project: FB.projectId, you: yn(), since: S.since || '',
+    const j = JSON.stringify({ code: S.couple || '', uid: uid || '', rt: u ? u.refreshToken : '', key: FB.apiKey, project: FB.projectId, you: yn(), since: S.since || '', days: annivList().slice(0, 6).map(v => ({ d: v.date, n: v.name })),
       w: w ? { id: w.id, t: w.t, text: w.text, n: w.n ? 1 : 0, img: ddOk(w) ? w.img.slice(22) : '' } : null });
     if (j !== nativeLast) { nativeLast = j; Mongle.sync(j); }
   } catch (e) { console.warn(e); }
