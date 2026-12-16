@@ -7,7 +7,13 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -29,7 +35,42 @@ public class MainActivity extends Activity {
         st.setDomStorageEnabled(true);
         st.setDatabaseEnabled(true);
         web.addJavascriptInterface(new Bridge(this), "Mongle");
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // 기본 창은 제목에 웹 주소가 나와서, 주소 없는 창으로 바꾼다
+            @Override
+            public boolean onJsAlert(WebView v, String url, String msg, final JsResult r) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(msg)
+                        .setPositiveButton("확인", (d, w) -> r.confirm())
+                        .setOnCancelListener(d -> r.cancel()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView v, String url, String msg, final JsResult r) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(msg)
+                        .setPositiveButton("확인", (d, w) -> r.confirm())
+                        .setNegativeButton("취소", (d, w) -> r.cancel())
+                        .setOnCancelListener(d -> r.cancel()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView v, String url, String msg, String def, final JsPromptResult r) {
+                final EditText in = new EditText(MainActivity.this);
+                in.setInputType(InputType.TYPE_CLASS_TEXT);
+                in.setSingleLine(true);
+                if (def != null) { in.setText(def); in.setSelection(def.length()); }
+                FrameLayout box = new FrameLayout(MainActivity.this);
+                int pad = (int) (20 * getResources().getDisplayMetrics().density);
+                box.setPadding(pad, pad / 2, pad, 0);
+                box.addView(in);
+                new AlertDialog.Builder(MainActivity.this).setTitle(msg).setView(box)
+                        .setPositiveButton("확인", (d, w) -> r.confirm(in.getText().toString()))
+                        .setNegativeButton("취소", (d, w) -> r.cancel())
+                        .setOnCancelListener(d -> r.cancel()).show();
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
