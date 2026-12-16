@@ -131,6 +131,26 @@ public class MainActivity extends Activity {
         return HOME;
     }
 
+    /**
+     * 알림이 여러 개 묶여 있으면, 묶음을 눌렀을 때 주소 없이 앱만 열린다(안드로이드 15 에서 확인).
+     * 질문 알림이 아직 떠 있는 채로 앱이 앞에 나오면 오늘의 질문 칸으로 보낸다. 편지 쓰기 창은 스스로 열지 않는다.
+     */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        try {
+            android.content.SharedPreferences p = Store.prefs(this);
+            if (!"#qa".equals(p.getString("link", null)) || System.currentTimeMillis() - p.getLong("linkT", 0) > 12 * 3600 * 1000L) return;
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            boolean shown = false;
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() == 2) shown = true;
+            if (!shown) return;
+            p.edit().remove("link").apply();
+            nm.cancel(2);
+            web.loadUrl(HOME + "#qa");
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
