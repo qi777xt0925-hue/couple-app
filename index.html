@@ -457,7 +457,11 @@ function kakaoReady() {
   return new Promise(async res => {
     if (svc) return res(true);
     await libsLoaded;
-    if (!window.kakao || !kakao.maps) return res(false);
+    if (!window.kakao || !kakao.maps) {                  // 처음에 지도 파일을 못 받았으면(순간 끊김) 한 번 더 받아 본다
+      const src = (document.querySelector('script[src*="dapi.kakao.com"]') || {}).src;
+      const ok = src && await new Promise(r => { const el = document.createElement('script'); el.src = src; el.onload = () => r(true); el.onerror = () => r(false); setTimeout(() => r(false), 8000); document.head.appendChild(el); });
+      if (!ok || !window.kakao || !kakao.maps) return res(false);
+    }
     const t = setTimeout(() => res(false), 12000);        // 느린 데이터에서도 기다려 준다(4초로는 모자랐다)
     kakao.maps.load(() => { clearTimeout(t); svc = new kakao.maps.services.Places(); res(true); });
   });
@@ -1409,6 +1413,12 @@ const coupleDoc = () => db.collection('couples').doc(S.couple);
 async function fbReady() {
   if (db && uid) return true;
   await libsLoaded;
+  if (!window.firebase || !firebase.auth || !firebase.firestore) {      // 처음에 서버 연결 파일을 못 받았으면 차례대로 한 번 더 받아 본다
+    for (const el0 of document.querySelectorAll('script[src*="firebasejs"]')) {
+      const ok = await new Promise(r => { const el = document.createElement('script'); el.src = el0.src; el.onload = () => r(true); el.onerror = () => r(false); setTimeout(() => r(false), 8000); document.head.appendChild(el); });
+      if (!ok) return false;
+    }
+  }
   if (!window.firebase) return false;
   try {
     if (!firebase.apps.length) firebase.initializeApp(FB);
