@@ -290,6 +290,7 @@
     </div>
     <h2>잡힌 데이트</h2>
     <div id="plans"></div>
+    <div id="anniv"></div>
     <div id="recap"></div>
   </section>
 </div>
@@ -346,6 +347,16 @@ function nextAnniv() {                                    // 다가오는 기념
   for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const a = new Date(y, s0.getMonth(), s0.getDate()), left = Math.round((a - t) / 864e5); if (left >= 0 && y > s0.getFullYear()) { c.push({ left, name: `${y - s0.getFullYear()}주년` }); break; } }
   return c.sort((a, b) => a.left - b.left)[0];
 }
+// 다가오는 기념일 목록: 100일 단위 세 개와 다음 주년
+function annivList() {
+  const d = dday(); if (!d) return [];
+  const day = n => { const x = new Date(S.since + 'T00:00:00'); x.setDate(x.getDate() + n - 1); return fmt(x); }, out = [];
+  for (let n = Math.ceil(d / 100) * 100, k = 0; k < 3; k++, n += 100) out.push({ name: n + '일', date: day(n), left: n - d });
+  const s0 = new Date(S.since + 'T00:00:00'), t = new Date(today() + 'T00:00:00');
+  for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const a = new Date(y, s0.getMonth(), s0.getDate()), left = Math.round((a - t) / 864e5); if (left >= 0 && y > s0.getFullYear()) { out.push({ name: (y - s0.getFullYear()) + '주년', date: fmt(a), left }); break; } }
+  return out.sort((a, b) => a.left - b.left);
+}
+function letterFor(date) { draft = { text: '', open: date }; openSheet({ write: 1 }); }
 // 오늘의 질문에 둘 다 답한 날이 며칠째 이어지는지 (오늘 아직이면 어제까지로 센다)
 function qaStreak() {
   const set = new Set(S.qaLog.map(x => x.date)); let n = 0; const d = new Date(today());
@@ -1202,8 +1213,9 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     sh.innerHTML = `<div class="paper" onclick="event.stopPropagation()"><div class="to">${yn()}에게</div>
       <textarea id="ltext" maxlength="600" placeholder="하고 싶은 말을 적어요" oninput="draft.text=this.value">${esc3(draft.text)}</textarea>
       <div class="from">${ga(mn())}</div>
-      <div class="field" style="border-top:1px solid #f0e2c8"><label>언제 열게</label><select id="lopen" onchange="draft.open=this.value"><option value="">받자마자</option>${nextD ? `<option value="${nextD.date}">다음 데이트 날 (${md(nextD.date)})</option>` : ''}<option value="${fmt(new Date(Date.now() + 7 * 864e5))}">일주일 뒤</option><option value="${fmt(new Date(Date.now() + 30 * 864e5))}">한 달 뒤</option></select></div>
+      <div class="field" style="border-top:1px solid #f0e2c8"><label>언제 열게</label><select id="lopen" onchange="draft.open=this.value"><option value="">받자마자</option>${nextD ? `<option value="${nextD.date}">다음 데이트 날 (${md(nextD.date)})</option>` : ''}${annivList().filter(a => a.left > 0).slice(0, 2).map(a => `<option value="${a.date}">${a.name} 되는 날 (${md(a.date)})</option>`).join('')}<option value="${fmt(new Date(Date.now() + 7 * 864e5))}">일주일 뒤</option><option value="${fmt(new Date(Date.now() + 30 * 864e5))}">한 달 뒤</option></select></div>
       <div class="row" style="margin-top: 8px"><button class="btn small" onclick="sendLetter()">보내기</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
+    $('lopen').value = draft.open; if ($('lopen').value !== draft.open) draft.open = '';
   } else if (sheet && sheet.ask) {
     if (!sh.querySelector('#askIn')) sh.innerHTML = `<div class="card" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
       <div style="font-size:17px;font-weight:800;margin-bottom:12px">${esc3(sheet.ask.title)}</div>
@@ -1291,6 +1303,8 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     : `<div class="plan"><div class="small" style="margin-bottom: 12px">지금은 <b>이 브라우저에서만</b> 기록이 보여요. 구글로 로그인해 두면 폰을 바꾸거나 다른 브라우저로 열어도 그대로예요. ${acctMsg}</div>
         <div class="row"><button class="btn small" style="background:#fff;color:#333;border:1px solid #ddd;box-shadow:0 4px 0 #ddd" onclick="kakaoLogin()">구글로 로그인</button></div></div>`;
 
+  { const al = annivList();
+    $('anniv').innerHTML = al.length ? `<h2>다가오는 기념일</h2><div class="card">${al.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0"><span><b>${a.name}</b> <span class="small">${md(a.date)}(${dow(a.date)})</span></span><span style="display:flex;align-items:center;gap:8px">${a.left > 0 ? `<a href="#" class="small" style="padding:8px 0" onclick="letterFor('${a.date}');return false">💌 그날 열리는 편지</a>` : ''}<b style="color:var(--peach-deep);min-width:48px;text-align:right">${a.left ? 'D-' + a.left : '오늘!'}</b></span></div>`).join('')}</div>` : `<h2>다가오는 기념일</h2><div class="card"><div class="small">처음 만난 날을 적으면 100일·주년을 세어 드려요. <a href="#" onclick="openSheet({profile:1});return false">적으러 가기</a></div></div>`; }
   { const r = recap(), rows = recapRows(r);
     $('recap').innerHTML = rows.length ? `<h2>${r.m}월의 우리</h2><div class="card">${rows.map(v => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0"><span>${v[0]} ${v[1]}</span><b style="color:var(--peach-deep)">${v[2]}${v[3]}</b></div>`).join('')}<div class="small" style="margin-top: 8px"><a href="#" style="display:inline-block;padding:8px 0" onclick="shareRecap();return false">📸 그림으로 공유</a></div></div>` : ''; }
   // 잡힌 데이트
