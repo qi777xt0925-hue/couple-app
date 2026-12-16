@@ -18,6 +18,13 @@ adb shell input tap 540 1862; sleep 4
 adb exec-out screencap -p > emu-out/2-after-skip.png
 adb shell input tap 540 250; sleep 3
 adb exec-out screencap -p > emu-out/3-home.png
+# 위젯 추가하기 → 시스템의 추가 창이 뜨는지 → 자동으로 추가 → 홈 화면에 놓인 위젯
+adb shell input tap 204 1855; sleep 5
+adb exec-out screencap -p > emu-out/3b-pin-dialog.png
+adb shell uiautomator dump /sdcard/pin.xml >/dev/null 2>&1; adb shell cat /sdcard/pin.xml > emu-out/pin-dialog.xml || true
+B=$(grep -o 'text="Add to home screen"[^>]*bounds="[^"]*"' emu-out/pin-dialog.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+echo "pin button: $B"
+if [ -n "$B" ]; then set -- $(echo $B | tr -c '0-9' ' '); adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 5; adb shell input keyevent KEYCODE_HOME; sleep 4; adb exec-out screencap -p > emu-out/3c-widget-on-home.png; adb shell am start -W -n com.mongle.couple/.MainActivity; sleep 6; else adb shell input keyevent KEYCODE_BACK; sleep 2; fi
 adb shell input swipe 540 1900 540 500 400; sleep 2
 adb shell input swipe 540 1900 540 500 400; sleep 2
 adb exec-out screencap -p > emu-out/4-home-bottom.png
