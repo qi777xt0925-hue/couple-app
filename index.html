@@ -1161,6 +1161,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       ? `<div class="wgwrap"><button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div>${ddOk(w) ? `<img class="dd" src="${w.img}" alt="낙서">` : `<div class="t">${esc3(w.text)}</div>`}<div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button><button class="hb ${w.heart ? 'on' : ''}" onclick="heartIt(${w.id})" aria-label="하트 보내기">${w.heart ? '❤️' : '🤍'}</button></div>`
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
       + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
+      + (here() ? `<button class="btn small" style="margin-top: 12px;width:100%" onclick="pokeNow()">🟢 ${yn()}도 지금 여기 있어요 · 👉 콕 찌르기</button>` : '')
       + `<div class="quick">${QUICK.map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
       + (noWidget() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>📌 홈 화면에 위젯 두기</b><br>${pinMsg || '앱을 열지 않아도 ' + yn() + '의 한마디와 낙서가 홈 화면에 보여요.'}</div><button class="btn small" onclick="pinWidget()">위젯 추가하기</button></div>` : '')
       + (a2hs() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>📌 홈 화면에 몽글이 두기</b><br>${isIOS ? '아래 공유 버튼(⬆️)을 누르고 “홈 화면에 추가”를 고르면 앱처럼 바로 열려요.' : '주소를 치지 않고 앱처럼 바로 열 수 있어요.'}</div><div class="row">${installEv ? '<button class="btn small" onclick="installNow()">홈 화면에 추가</button>' : ''}<button class="btn small sub" onclick="S.a2hsOff=true;wgHtml='';save();render()">괜찮아요</button></div></div>` : '')
@@ -1421,13 +1422,28 @@ function startSync() {
     const gone = d.gone || [];                           // 기록을 지우고 나간 사람: 연결에서 빼고, 내 기기에 남은 그 사람 글도 지운다
     members = (d.members || []).filter(m => !gone.includes(m));
     if (gone.length) { S.letters = S.letters.filter(l => !gone.includes(l.by)); S.log = S.log.filter(x => !gone.includes(x.by)); }
+    liveT = (d.live || {})[partner()] || 0;              // 상대가 지금 앱을 열어 두고 있는지
+    { const pk = d.poke; if (pk && pk.by !== uid && pk.t > pokeSeen) { if (!first && Date.now() - pk.t < 60000) { hearts(10); toast(`${ga(yn())} 콕 찔렀어요 👉`); if (navigator.vibrate) navigator.vibrate(60); } pokeSeen = pk.t; } }
     if (first || d.by !== uid) { if (d.by !== uid) applyRemote(d.shared || {}); }
     if (had === 1 && members.length === 2) { say = '둘이 연결됐어!<br>이제 편지를 전해 줄 수 있어.'; setTimeout(() => { say = ''; render(); }, 8000); hearts(6); }
+    if (first) setTimeout(beat, 500);
     first = false; synced = true;
     lastJSON = JSON.stringify(sharedOf());
     linkMsg = ''; render();
   }, e => { console.warn(e); linkMsg = '연결이 끊겼어요. 다시 시도해 주세요.'; synced = false; render(); });
 }
+// ── 지금 같이 있어요: 둘 다 앱을 열어 두면 서로 보이고, 콕 찌르면 상대 화면에 바로 하트가 뜬다 ──
+let liveT = 0, pokeSeen = 0, liveWas = false, pokeAt = 0;
+const here = () => linked() && Date.now() - liveT < 100000;
+function beat() { if (db && S.couple && synced && linked() && !document.hidden && !wiping) coupleDoc().update({ ['live.' + uid]: Date.now() }).catch(() => {}); }
+function pokeNow() {
+  if (!here() || Date.now() - pokeAt < 1500) return;
+  pokeAt = Date.now(); hearts(4);
+  coupleDoc().update({ poke: { by: uid, t: Date.now() } }).catch(() => {});
+}
+setInterval(beat, 45000);
+setInterval(() => { if (here() !== liveWas) { liveWas = here(); if (liveWas) setTimeout(beat, 300); wgHtml = ''; render(); } }, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); else if (db && S.couple && synced && linked()) coupleDoc().update({ ['live.' + uid]: 0 }).catch(() => {}); });
 function stopSync(keep) { if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
 // ── 카카오 로그인: 지금 계정에 카카오를 이어 붙인다. 다른 브라우저·새 폰에서 로그인하면 같은 계정으로 돌아온다 ──
 // 준비물(콘솔 설정)은 relay/README.md 아래 "카카오 로그인" 참고. 설정 전에는 '아직 켜지지 않았어요'로 안내한다.
