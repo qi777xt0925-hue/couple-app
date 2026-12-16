@@ -57,7 +57,12 @@ adb shell input swipe 540 1900 540 500 400; sleep 2
 adb exec-out screencap -p > emu-out/4-home-bottom.png
 adb shell input tap 405 2270; sleep 3
 adb exec-out screencap -p > emu-out/5-tab2.png
-adb shell input tap 675 2270; sleep 3
+# 코스를 실제로 짜 본다(앱 안에서 지도 검색이 되는지)
+tap_text "코스 짜줘" || adb shell input tap 306 1875; sleep 20
+adb exec-out screencap -p > emu-out/5b-course.png
+adb shell input swipe 540 1700 540 700 400; sleep 2
+adb exec-out screencap -p > emu-out/5c-course-more.png
+adb shell input tap 880 2270; sleep 3
 adb exec-out screencap -p > emu-out/6-tab3.png
 # 연결된 상태를 흉내 낸다: 받은 한마디 + 오늘이 기념일 → 위젯이 그 글을 보여 주고, 기념일 알림이 뜨는지
 adb shell input keyevent KEYCODE_HOME; sleep 3
