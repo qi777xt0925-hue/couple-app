@@ -159,6 +159,12 @@ adb shell dumpsys jobscheduler | grep -i -B2 -A12 "com.mongle.couple" > emu-out/
 adb shell cmd jobscheduler run -f com.mongle.couple 1 > emu-out/job-run.txt 2>&1 || true
 adb shell cmd jobscheduler run -f com.mongle.couple 2 >> emu-out/job-run.txt 2>&1 || true
 sleep 6
+# 인터넷이 끊긴 채로 앱을 새로 켜도 화면이 뜨는지(지하철·엘리베이터)
+adb shell am kill com.mongle.couple; adb shell svc wifi disable; adb shell svc data disable; sleep 5
+adb shell am start -W -n com.mongle.couple/.MainActivity; sleep 12
+adb exec-out screencap -p > emu-out/10-offline.png
+adb shell uiautomator dump /sdcard/off.xml >/dev/null 2>&1; adb shell cat /sdcard/off.xml | grep -q "한마디" && echo "오프라인 실행: 화면 뜸" || echo "오프라인 실행: 화면이 뜨지 않았습니다"
+adb shell svc wifi enable; adb shell svc data enable; sleep 8
 adb logcat -d > emu-out/logcat.txt
 grep 'mongle-web' emu-out/logcat.txt > emu-out/web-console.txt || true
 grep -n "FATAL EXCEPTION" -A25 emu-out/logcat.txt > emu-out/crash.txt || true
