@@ -2,10 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>몽글이 — 둘만의 편지와 데이트 코스</title>
-<meta name="description" content="편지 배달부 몽글이가 둘의 편지를 전해 주고, 날씨에 맞는 데이트 코스를 짜 줘요.">
-<meta property="og:title" content="몽글이 — 둘만의 편지와 데이트 코스">
-<meta property="og:description" content="편지 배달부 몽글이가 둘의 편지를 전해 주고, 날씨에 맞는 데이트 코스를 짜 줘요.">
+<title>몽글이 — 둘만의 한마디와 데이트 코스</title>
+<meta name="description" content="한마디·낙서·편지를 주고받고, 날씨에 맞는 데이트 코스를 같이 골라요. 둘만 쓰는 공간.">
+<meta property="og:title" content="💌 몽글이 — 둘만의 한마디와 데이트 코스">
+<meta property="og:description" content="한마디·낙서·편지를 주고받고, 날씨에 맞는 데이트 코스를 같이 골라요. 둘만 쓰는 공간.">
 <meta property="og:image" content="https://qi777xt0925-hue.github.io/couple-app/img/3.png">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -84,7 +84,7 @@
   .intro img { width: 150px; height: 150px; object-fit: contain; }
   .intro .big { font-size: 60px; line-height: 150px; height: 150px; }
   .intro h3 { font-size: 22px; font-weight: 800; margin: 16px 0 12px; line-height: 1.35; }
-  .intro p { font-size: 15px; line-height: 1.65; color: var(--sub); max-width: 320px; margin: 0 auto; }
+  .intro p { word-break: keep-all; font-size: 15px; line-height: 1.65; color: var(--sub); max-width: 320px; margin: 0 auto; }
   .intro .dots { display: flex; gap: 8px; justify-content: center; margin: 24px 0 16px; }
   .intro .dots i { width: 7px; height: 7px; border-radius: 50%; background: #ecd9cf; } .intro .dots i.on { background: var(--peach-deep); width: 18px; border-radius: 4px; }
   .intro .btn { width: 100%; max-width: 320px; flex: none; }
@@ -893,12 +893,20 @@ const ga = w => w + (jong(w) ? '이' : '가'), nun = w => w + (jong(w) ? '은' :
 let introAt = -1;
 const INTRO = [
   ['<img src="img/3.png" alt="">', '안녕, 나는 몽글이!<br>둘만의 편지 배달부야', '둘이 이 앱을 같이 쓰면,<br>내가 편지를 전해 주고 데이트 코스도 짜 줄게.'],
-  ['<div class="big">💌</div>', '편지를 쓰면<br>내가 전해 줄게', '홈에서 나를 누르면 편지지가 나와.<br>바로 전할 수도 있고, 데이트 날이나 일주일 뒤에 열리게 맡길 수도 있어.'],
+  ['<div class="big">💌</div>', '한마디·낙서·편지를<br>내가 전해 줄게', '짧은 한마디나 손낙서를 남기면 상대 화면 맨 위에 떠.<br>긴 편지는 데이트 날이나 일주일 뒤에 열리게 맡길 수도 있어.'],
   ['<div class="big">🗺️</div>', '데이트 코스도<br>짜 줄게', '코스 탭에서 날짜와 동네만 고르면<br>날씨에 맞춰 밥집·카페·놀거리 순서를 짜 줘.<br>둘 다 "좋아"를 누르면 달력에 들어가.'],
   ['<div class="big">💬</div>', '매일 질문 하나', '홈에 하루 한 개씩 질문이 나와.<br>둘 다 답해야 서로의 답이 보여.'],
 ];
+const invite = new URLSearchParams(location.search).get('c');
+const invited = () => !!invite && /^[A-Z0-9]{6}$/i.test(invite) && !S.couple;
 function showIntro(i) {
   introAt = i; const el = $('intro');
+  if (i === 0 && !S.introSeen && invited()) {             // 초대 링크로 처음 온 사람: 한 장만 보고 바로 연결
+    el.hidden = false;
+    el.innerHTML = `<img src="img/3.png" alt=""><h3>초대가 도착했어요 💌</h3><p>상대가 둘만의 공간을 만들고 기다리고 있어요.<br>한마디·낙서·편지를 주고받고, 데이트 코스를 같이 골라요.</p><div class="dots"></div>
+      <button class="btn" onclick="showIntro(99)">연결하고 시작하기</button><button class="skip" onclick="showIntro(1)">어떤 앱인지 먼저 볼게요</button>`;
+    return;
+  }
   if (i < 0 || i >= INTRO.length) { el.hidden = true; introAt = -1; if (!S.introSeen) { S.introSeen = true; render(); afterIntro(); } return; }
   const [pic, h, p] = INTRO[i], last = i === INTRO.length - 1;
   el.hidden = false;
@@ -1346,7 +1354,7 @@ function shareCode() {
 
 render();
 loadWeather();
-const invite = new URLSearchParams(location.search).get('c');
+
 const inKakao = /KAKAOTALK/i.test(navigator.userAgent);
 function afterIntro(here) {                            // 초대 링크로 들어왔으면 설명을 본 뒤 바로 연결한다 (코드 입력·확인 없음)
   if (!invite || !/^[A-Z0-9]{6}$/i.test(invite)) return;
