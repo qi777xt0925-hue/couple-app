@@ -988,10 +988,9 @@ const ga = w => w + (jong(w) ? '이' : '가'), nun = w => w + (jong(w) ? '은' :
 // ── 처음 열었을 때 설명 (4장) ──
 let introAt = -1;
 const INTRO = [
-  ['<img src="img/3.png" alt="">', '안녕, 나는 몽글이!<br>둘만의 편지 배달부야', '둘이 이 앱을 같이 쓰면,<br>내가 편지를 전해 주고 데이트 코스도 짜 줄게.'],
-  ['<div class="big">💌</div>', '한마디·낙서·편지를<br>내가 전해 줄게', '짧은 한마디나 손낙서를 남기면 상대 화면 맨 위에 떠.<br>긴 편지는 데이트 날이나 일주일 뒤에 열리게 맡길 수도 있어.'],
-  ['<div class="big">🗺️</div>', '데이트 코스도<br>짜 줄게', '코스 탭에서 날짜와 동네만 고르면<br>날씨에 맞춰 밥집·카페·놀거리 순서를 짜 줘.<br>둘 다 "좋아"를 누르면 달력에 들어가.'],
-  ['<div class="big">💬</div>', '매일 질문 하나', '홈에 하루 한 개씩 질문이 나와.<br>둘 다 답해야 서로의 답이 보여.'],
+  ['<img src="img/3.png" alt=""><div class="wg" style="pointer-events:none;max-width:300px;margin:8px auto 0"><div style="min-width:0"><div class="k">오늘의 한마디</div><div class="t">보고 싶어 🥺</div><div class="f">상대 홈 화면에 이렇게 떠요</div></div></div>', '한마디를 남기면<br>상대 홈 화면에 떠요', '나는 배달부 몽글이야.<br>짧은 한마디, 손낙서, 긴 편지까지 내가 전해 줄게.'],
+  ['<div class="big">🗺️</div>', '데이트 코스도<br>짜 줄게', '날짜와 동네만 고르면<br>날씨에 맞춰 밥집·카페·놀거리 순서를 짜 줘.'],
+  ['<div class="big">💬</div>', '매일 질문 하나,<br>기념일도 챙겨 줄게', '둘 다 답해야 서로의 답이 보여.<br>100일, 1주년이 다가오면 내가 먼저 알려 줄게.'],
 ];
 const invite = new URLSearchParams(location.search).get('c');
 const invited = () => !!invite && /^[A-Z0-9]{6}$/i.test(invite) && !S.couple;
@@ -1003,7 +1002,7 @@ function showIntro(i) {
       <button class="btn" onclick="showIntro(99)">연결하고 시작하기</button><button class="skip" onclick="showIntro(1)">어떤 앱인지 먼저 볼게요</button>`;
     return;
   }
-  if (i < 0 || i >= INTRO.length) { el.hidden = true; introAt = -1; if (!S.introSeen) { S.introSeen = true; render(); afterIntro(); } return; }
+  if (i < 0 || i >= INTRO.length) { el.hidden = true; introAt = -1; if (!S.introSeen) { S.introSeen = true; render(); afterIntro(); if (!invited() && !S.myName) openSheet({ profile: 1 }); } return; }
   const [pic, h, p] = INTRO[i], last = i === INTRO.length - 1;
   el.hidden = false;
   el.innerHTML = `${pic}<h3>${h}</h3><p>${p}</p><div class="dots">${INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
