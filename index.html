@@ -1561,6 +1561,18 @@ function shareCode() {
   else { linkMsg = '이 주소를 상대에게 보내 주세요: ' + url; render(); }
 }
 
+// 화면을 다시 그려도 쓰던 입력 칸의 커서를 지킨다(상대 소식이 들어올 때 키보드가 내려가지 않게)
+{ const draw = render;
+  render = function () {
+    const ae = document.activeElement, isIn = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA'), id = isIn && ae.id, ph = isIn && ae.getAttribute('placeholder');
+    let pos = null; try { pos = isIn ? ae.selectionStart : null; } catch (e) {}
+    const out = draw.apply(this, arguments);
+    if (isIn && !document.body.contains(ae)) {
+      const el = id ? $(id) : ph ? [...document.querySelectorAll('input,textarea')].find(x => x.getAttribute('placeholder') === ph) : null;
+      if (el) { el.focus({ preventScroll: true }); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) {} }
+    }
+    return out;
+  }; }
 render();
 loadWeather();
 
