@@ -1136,7 +1136,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
   $('moreBtn').innerHTML = moreOpen ? '조건 접기 ▴' : `조건 더 고르기 ▾<small>${picked.length ? '고른 것: ' + picked.join(' · ') : '음식 · 하고 싶은 것 · 기념일 · 꼭 갈 곳 · 예산 (안 골라도 돼요)'}</small>`;
   $('mustBox').innerHTML = S.must
     ? `<div class="plan" style="margin: 0;padding: 12px 12px"><b>📌 ${S.must.name}</b> <button class="mini sub" style="float:right" onclick="setMust(null)">지우기</button><div class="small">${S.must.why}<br>이 곳을 넣고 나머지를 근처에서 짜 줄게요.</div></div>`
-    : `<div style="display:flex;gap: 8px"><input id="mustQ" placeholder="가게·장소 이름 (비워도 돼요)" value="${mustQ.replace(/"/g, '&quot;')}" oninput="mustQ=this.value" onkeydown="if(event.key==='Enter')findMust()"><button class="mini sub" style="flex:none" onclick="findMust()">찾기</button></div>
+    : `<div style="display:flex;gap: 8px"><input id="mustQ" placeholder="가게·장소 이름 (비워도 돼요)" value="${mustQ.replace(/"/g, '&quot;')}" oninput="mustQ=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing)findMust()"><button class="mini sub" style="flex:none" onclick="findMust()">찾기</button></div>
        ${mustList === null ? '' : mustList.length ? mustList.map((x, i) => `<div class="plan" style="margin: 8px 0 0;padding: 8px 12px;cursor:pointer" onclick="setMust(${i})"><b>${x.place_name}</b><div class="small">${x.category_name.split(' > ').pop()} · ${x.road_address_name || x.address_name}</div></div>`).join('') : '<div class="small" style="margin-top: 8px">못 찾았어요. 이름을 다르게 적어 볼래요?</div>'}`;
   $('where').textContent = locMsg || `📍 ${S.area} 근처 기준`;
   $('start').innerHTML = Array.from({ length: 13 }, (_, i) => i + 10).map(h => `<option value="${h}" ${h === S.start ? 'selected' : ''}>${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시</option>`).join('');
@@ -1211,7 +1211,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     const html = (w
       ? `<div class="wgwrap"><button class="wg" onclick="readLetter(${w.id})">${pic}<div style="min-width:0"><div class="k">${ago(w.t) === '오늘' ? '오늘의 ' + kind : '최근 ' + kind}${isNew ? '<i>NEW</i>' : ''}</div>${ddOk(w) ? `<img class="dd" src="${w.img}" alt="낙서">` : `<div class="t">${esc3(w.text)}</div>`}<div class="f">${ago(w.t)} · ${ga(yn())} 남김</div></div></button><button class="hb ${w.heart ? 'on' : ''}" onclick="heartIt(${w.id})" aria-label="하트 보내기">${w.heart ? '❤️' : '🤍'}</button></div>`
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div>${mine ? `<div class="t">${mine.img ? '낙서를 남겨 뒀어요' : '“' + esc3(mine.text) + '”'}</div><div class="f">내가 남긴 ${mine.img ? '낙서' : '한마디'} · ${linked() ? yn() + '에게 전해졌어요' : '상대가 들어오면 전해져요'}</div>` : `<div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div>`}</div></div>`)
-      + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
+      + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing)sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
       + (here() ? `<button class="btn small" style="margin-top: 12px;width:100%" onclick="pokeNow()">🟢 ${yn()}도 지금 여기 있어요 · 👉 콕 찌르기</button>` : '')
       + `<div class="quick">${(QUICK = quickNow()).map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
       + (noWidget() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>📌 홈 화면에 위젯 두기</b><br>${pinMsg || '앱을 열지 않아도 ' + yn() + '의 한마디와 낙서가 홈 화면에 보여요.'}</div><button class="btn small" onclick="pinWidget()">위젯 추가하기</button></div>` : '')
@@ -1239,7 +1239,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
   } else if (sheet && sheet.ask) {
     if (!sh.querySelector('#askIn')) sh.innerHTML = `<div class="card" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
       <div style="font-size:17px;font-weight:800;margin-bottom:12px">${esc3(sheet.ask.title)}</div>
-      <input id="askIn" maxlength="${sheet.ask.max}" placeholder="${esc3(sheet.ask.ph)}" value="${esc3(sheet.ask.value)}" onkeydown="if(event.key==='Enter')askDone()">
+      <input id="askIn" maxlength="${sheet.ask.max}" placeholder="${esc3(sheet.ask.ph)}" value="${esc3(sheet.ask.value)}" onkeydown="if(event.key==='Enter'&&!event.isComposing)askDone()">
       <div class="row" style="margin-top:16px"><button class="btn small" onclick="askDone()">확인</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
   } else if (sheet && sheet.profile) {
     if (!sh.querySelector('#pfMe')) sh.innerHTML = `<div class="card pf" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
@@ -1270,7 +1270,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
   $('mood').innerHTML = [an ? (an.left === 0 ? `🎉 오늘 ${an.name}` : `${an.name}까지 ${an.left}일`) : '', S.letters.length ? `주고받은 편지 ${S.letters.length}통` : '', went ? `함께한 데이트 ${went}번` : ''].filter(Boolean).join(' · ');
   $('pet').className = 'pet' + (S.letters.some(l => !mineL(l) && !l.read && !lockedL(l)) ? ' happy' : '');
   const q = qaToday(), meK = uid || 'me', both = q.mine && q.yours, esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const box = (who, ph) => `<div style="display:flex;gap: 8px;margin-top: 8px"><input placeholder="${ph}" maxlength="120" value="${esc(qaDraft[who])}" oninput="qaDraft.${who}=this.value" onkeydown="if(event.key==='Enter')answerQ('${who}')"><button class="mini" onclick="answerQ('${who}')">답하기</button></div>`;
+  const box = (who, ph) => `<div style="display:flex;gap: 8px;margin-top: 8px"><input placeholder="${ph}" maxlength="120" value="${esc(qaDraft[who])}" oninput="qaDraft.${who}=this.value" onkeydown="if(event.key==='Enter'&&!event.isComposing)answerQ('${who}')"><button class="mini" onclick="answerQ('${who}')">답하기</button></div>`;
   const old = S.qaLog.filter(x => x.date !== q.date).slice().reverse();
   $('daily').innerHTML = `<h2>오늘의 질문${qaStreak() > 1 ? ` <small>🔥 ${qaStreak()}일째 함께 답했어요</small>` : ''}</h2><div class="card qa">
     <div class="q">Q. ${todayQ()}</div>
@@ -1345,7 +1345,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
 $('sido').onchange = e => { S.sido = e.target.value; S.sgg = REGIONS[S.sido].split(' ')[0]; S.spot = ''; locate(); };
 $('sgg').onchange = e => { S.sgg = e.target.value; S.spot = ''; locate(); };
 $('spot').onchange = e => { S.spot = e.target.value.trim().slice(0, 20); locate(); };
-$('spot').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('spot').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
 $('start').onchange = e => setCond('start', +e.target.value);
 $('hours').onchange = e => setCond('hours', +e.target.value);
 $('special').onclick = () => setCond('special', !S.special);
@@ -1601,8 +1601,13 @@ function shareCode() {
   window.addEventListener('resize', () => setTimeout(sync, 50));
   if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(sync, 50)); }
 // 화면을 다시 그려도 쓰던 입력 칸의 커서를 지킨다(상대 소식이 들어올 때 키보드가 내려가지 않게)
-{ const draw = render;
+{ const draw = render; let composing = false, pending = false;      // 한글은 글자를 조합하는 중에 칸을 다시 그리면 쓰던 글자가 깨진다 → 조합이 끝난 뒤에 그린다
+  document.addEventListener('compositionstart', () => { composing = true; });
+  const endComp = () => { composing = false; if (pending) { pending = false; setTimeout(render, 0); } };
+  document.addEventListener('compositionend', endComp);
+  document.addEventListener('focusout', endComp);       // 조합이 끝났다는 신호가 안 오는 기기에서도 멈춰 있지 않게
   render = function () {
+    if (composing) { pending = true; return; }
     const ae = document.activeElement, isIn = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA'), id = isIn && ae.id, ph = isIn && ae.getAttribute('placeholder');
     let pos = null; try { pos = isIn ? ae.selectionStart : null; } catch (e) {}
     const out = draw.apply(this, arguments);
