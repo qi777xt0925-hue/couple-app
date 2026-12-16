@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
 
     /**
      * 알림이 여러 개 묶여 있으면, 묶음을 눌렀을 때 주소 없이 앱만 열린다(안드로이드 15 에서 확인).
-     * 질문 알림이 아직 떠 있는 채로 앱이 앞에 나오면 오늘의 질문 칸으로 보낸다. 편지 쓰기 창은 스스로 열지 않는다.
+     * 질문 알림을 띄운 뒤 12시간 안에 앱이 앞에 나오면 오늘의 질문 칸으로 한 번 보낸다. 편지 쓰기 창은 스스로 열지 않는다.
      */
     @Override
     protected void onResume() {
@@ -160,12 +160,10 @@ public class MainActivity extends Activity {
         try {
             android.content.SharedPreferences p = Store.prefs(this);
             if (!"#qa".equals(p.getString("link", null)) || System.currentTimeMillis() - p.getLong("linkT", 0) > 12 * 3600 * 1000L) return;
-            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            boolean shown = false;
-            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() == 2) shown = true;
-            if (!shown) return;
+            // 묶음을 누르면 알림은 이미 지워지고 앱 아이콘을 누른 것과 똑같은 신호로 열린다(기록으로 확인) → 구분할 수 없으니
+            // 질문 알림을 띄운 뒤 처음 앱이 앞에 나올 때 한 번만 질문 칸으로 보낸다. 이미 답했으면 화면 쪽에서 무시한다.
             p.edit().remove("link").apply();
-            nm.cancel(2);
+            ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(2);
             web.loadUrl(HOME + "#qa");
         } catch (Exception ignored) {}
     }

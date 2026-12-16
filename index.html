@@ -1633,6 +1633,7 @@ function fromHash() {
   history.replaceState(null, '', location.pathname + location.search);
   if (!S.introSeen) return;
   if (lt) { console.log('letter deep link'); go('home'); if (lt[1] >= today()) letterFor(lt[1]); return; }      // 기념일 3일 전 알림 → 그날 열리는 편지 쓰기
+  if (qaToday().mine) return;                         // 이미 답했으면 그대로 둔다(알림이 아니라 아이콘으로 연 경우도 이 길로 온다)
   console.log('qa deep link');
   go('home');
   let moved = false; const stop = () => { moved = true; };              // 앱을 새로 켠 직후에는 위쪽 내용이 늦게 채워져 자리가 밀린다 → 몇 번 다시 맞춘다(손으로 움직이면 그만)
