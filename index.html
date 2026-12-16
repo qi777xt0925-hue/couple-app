@@ -35,7 +35,8 @@
   .top { display: flex; justify-content: space-between; align-items: center; }
   .name { font-size: 20px; font-weight: 800; cursor: pointer; }
   .name small { font-size: 13px; color: var(--sub); font-weight: 500; margin-left: 2px; }
-  .streak { background: var(--card); border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 700; box-shadow: var(--shadow); }
+  .pf .field > label { width: 88px; }
+  .streak { cursor: pointer; background: var(--card); border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 700; box-shadow: var(--shadow); }
 
   .hero { position: relative; margin-top: 16px; padding: 16px 0 8px; text-align: center; }
   .bubble { position: relative; display: inline-block; max-width: 88%; background: var(--card); border-radius: 20px; padding: 12px 16px; font-size: 15px; line-height: 1.5; box-shadow: var(--shadow); text-align: left; }
@@ -326,6 +327,23 @@ const STAGES = [
 const KEY = 'couple-pet-v4';
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => fmt(new Date());
+// 처음 만난 날(S.since) 기준 D+일. 사귄 날이 1일이다
+const dday = () => S.since && S.since <= today() ? Math.round((new Date(today()) - new Date(S.since)) / 864e5) + 1 : 0;
+function nextAnniv() {                                    // 다가오는 기념일 하나: 100일 단위와 주년 중 가까운 것
+  const d = dday(); if (!d) return null;
+  const c = [{ left: (Math.floor((d - 1) / 100) + 1) * 100 - d, name: `${(Math.floor((d - 1) / 100) + 1) * 100}일` }];
+  if (d % 100 === 0) c.push({ left: 0, name: `${d}일` });
+  const s0 = new Date(S.since), t = new Date(today());
+  for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const a = new Date(y, s0.getMonth(), s0.getDate()), left = Math.round((a - t) / 864e5); if (left >= 0 && y > s0.getFullYear()) { c.push({ left, name: `${y - s0.getFullYear()}주년` }); break; } }
+  return c.sort((a, b) => a.left - b.left)[0];
+}
+// 오늘의 질문에 둘 다 답한 날이 며칠째 이어지는지 (오늘 아직이면 어제까지로 센다)
+function qaStreak() {
+  const set = new Set(S.qaLog.map(x => x.date)); let n = 0; const d = new Date(today());
+  if (!set.has(fmt(d))) d.setDate(d.getDate() - 1);
+  while (set.has(fmt(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 const fresh = () => ({ name: '몽글이', exp: 0, streak: 0, lastBoth: '', me: '', you: '', sido: '서울', sgg: '성동구', spot: '성수동', area: '성수동', center: [37.544, 127.056], date: today(), start: 12, hours: 4, mode: 'walk', cats: [], foods: [], special: false, shoes: false, budget: 0, must: null, guideOff: false, introSeen: false, qa: { date: '', mine: '', yours: '' }, qaPaid: '', qaLog: [], letters: [], plans: [], couple: '', myName: '', yourName: '', log: [], seenT: 0 });
 let S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}'));
 if (!S.foods) S.foods = [];
@@ -357,7 +375,7 @@ function nativeSync() {
   try {
     const u = window.firebase && firebase.apps.length ? firebase.auth().currentUser : null;
     const w = S.letters.filter(l => !mineL(l) && !lockedL(l)).slice(-1)[0];
-    const j = JSON.stringify({ code: S.couple || '', uid: uid || '', rt: u ? u.refreshToken : '', key: FB.apiKey, project: FB.projectId, you: yn(),
+    const j = JSON.stringify({ code: S.couple || '', uid: uid || '', rt: u ? u.refreshToken : '', key: FB.apiKey, project: FB.projectId, you: yn(), since: S.since || '',
       w: w ? { id: w.id, t: w.t, text: w.text, n: w.n ? 1 : 0, img: ddOk(w) ? w.img.slice(22) : '' } : null });
     if (j !== nativeLast) { nativeLast = j; Mongle.sync(j); }
   } catch (e) { console.warn(e); }
@@ -909,7 +927,7 @@ function render() {
   $('tabbar').innerHTML = [['home', '🏠', '홈'], ['course', '🗺️', '코스'], ['cal', '📅', '달력']]
     .map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span>${i}</span>${n}${(k === 'course' && R && tab !== 'course') || (k === 'home' && tab !== 'home' && (unseen() || S.letters.some(l => !mineL(l) && !l.read && !lockedL(l)))) ? '<i class="dot"></i>' : ''}</button>`).join('');
   $('petName').textContent = S.name;
-  $('streak').textContent = `🔥 ${S.streak}일 연속`;
+  $('streak').hidden = !dday(); $('streak').textContent = `💕 D+${dday()}`; $('streak').onclick = () => openSheet({ profile: 1 });
   if (lv !== shownLv) {
     const grew = shownLv >= 0 && lv > shownLv;
     shownLv = lv; drawPet(lv);
@@ -1046,6 +1064,14 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="from">${ga(mn())}</div>
       <div class="field" style="border-top:1px solid #f0e2c8"><label>언제 열게</label><select id="lopen" onchange="draft.open=this.value"><option value="">받자마자</option>${nextD ? `<option value="${nextD.date}">다음 데이트 날 (${md(nextD.date)})</option>` : ''}<option value="${fmt(new Date(Date.now() + 7 * 864e5))}">일주일 뒤</option><option value="${fmt(new Date(Date.now() + 30 * 864e5))}">한 달 뒤</option></select></div>
       <div class="row" style="margin-top: 8px"><button class="btn small" onclick="sendLetter()">보내기</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
+  } else if (sheet && sheet.profile) {
+    if (!sh.querySelector('#pfMe')) sh.innerHTML = `<div class="card pf" style="width:100%;max-width:400px" onclick="event.stopPropagation()">
+      <div style="font-size:17px;font-weight:800;margin-bottom:8px">우리 정보</div>
+      <div class="field"><label>내 이름</label><input id="pfMe" maxlength="8" placeholder="애칭도 좋아요" value="${esc3(S.myName)}"></div>
+      ${linked() ? '' : `<div class="field"><label>상대 이름</label><input id="pfYou" maxlength="8" placeholder="애칭도 좋아요" value="${esc3(S.yourName)}"></div>`}
+      <div class="field"><label>처음 만난 날</label><input id="pfSince" type="date" max="${today()}" value="${S.since || ''}"></div>
+      <div class="small" style="margin-top:8px">처음 만난 날을 적으면 D+일과 100일·주년을 세어 줘요.</div>
+      <div class="row" style="margin-top:16px"><button class="btn small" onclick="saveProfileSheet()">저장</button><button class="btn small sub" onclick="openSheet(null)">닫기</button></div></div>`;
   } else if (sheet && sheet.draw) {
     if (!sh.querySelector('canvas')) {
       sh.innerHTML = `<div class="paper" onclick="event.stopPropagation()"><div class="to">${yn()}에게 낙서</div>
@@ -1062,12 +1088,13 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
 
   // 홈: 기분, 오늘의 질문
   const mo = mood(), went = S.plans.filter(p => p.done).length;
-  $('mood').innerHTML = [S.letters.length ? `주고받은 편지 ${S.letters.length}통` : '', went ? `함께한 데이트 ${went}번` : ''].filter(Boolean).join(' · ');
+  const an = nextAnniv();
+  $('mood').innerHTML = [an ? (an.left === 0 ? `🎉 오늘 ${an.name}` : `${an.name}까지 ${an.left}일`) : '', S.letters.length ? `주고받은 편지 ${S.letters.length}통` : '', went ? `함께한 데이트 ${went}번` : ''].filter(Boolean).join(' · ');
   $('pet').className = 'pet' + (S.letters.some(l => !mineL(l) && !l.read && !lockedL(l)) ? ' happy' : '');
   const q = qaToday(), meK = uid || 'me', both = q.mine && q.yours, esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const box = (who, ph) => `<div style="display:flex;gap: 8px;margin-top: 8px"><input placeholder="${ph}" maxlength="120" value="${esc(qaDraft[who])}" oninput="qaDraft.${who}=this.value" onkeydown="if(event.key==='Enter')answerQ('${who}')"><button class="mini" onclick="answerQ('${who}')">답하기</button></div>`;
   const old = S.qaLog.filter(x => x.date !== q.date).slice().reverse();
-  $('daily').innerHTML = `<h2>오늘의 질문</h2><div class="card qa">
+  $('daily').innerHTML = `<h2>오늘의 질문${qaStreak() > 1 ? ` <small>🔥 ${qaStreak()}일째 함께 답했어요</small>` : ''}</h2><div class="card qa">
     <div class="q">Q. ${todayQ()}</div>
     ${q.mine ? `<div class="ans"><b>${mn()}</b>${esc(q.mine)}</div>` : box('mine', '내 답 적기')}
     ${both ? `<div class="ans"><b>${yn()}</b>${esc(q.yours)}</div>`
@@ -1079,7 +1106,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
 
   // 홈: 처음 온 사람 안내 (세 가지를 다 하거나 닫으면 사라진다)
   const steps = [
-    [!!S.myName, '우리 이름 적기', '적기', "$('names').onclick()"],
+    [!!S.myName && !!S.since, '이름과 처음 만난 날 적기', '적기', "$('names').onclick()"],
     [linked() && members.length > 1, S.couple && members.length < 2 ? '상대가 들어오길 기다리는 중' : '상대 초대하기', S.couple ? '링크 다시 보내기' : '초대하기', 'inviteNow()'],
     [S.plans.length > 0, '첫 데이트 코스 짜기', '코스 짜기', "go('course')"],
   ];
@@ -1147,12 +1174,13 @@ $('feedMe').onclick = () => feed('me');
 $('feedYou').onclick = () => feed('you');
 $('prevM').onclick = () => moveMonth(-1);
 $('nextM').onclick = () => moveMonth(1);
-$('names').onclick = () => {
-  const a = prompt('내 이름(애칭)', S.myName); if (a === null) return;
-  S.myName = a.trim().slice(0, 8);
-  if (!linked()) { const b = prompt('상대 이름(애칭)', S.yourName); if (b !== null) S.yourName = b.trim().slice(0, 8); }
-  render();
-};
+$('names').onclick = () => openSheet({ profile: 1 });
+function saveProfileSheet() {
+  S.myName = $('pfMe').value.trim().slice(0, 8);
+  if ($('pfYou')) S.yourName = $('pfYou').value.trim().slice(0, 8);
+  const d = $('pfSince').value; S.since = d && d <= today() ? d : '';
+  sheet = null; render();
+}
 $('pet').onclick = () => {                            // 새 편지가 있으면 그걸 열고, 없으면 편지지를 꺼낸다
   squish(); hearts(1);
   const un = S.letters.filter(l => !mineL(l) && !l.read && !lockedL(l))[0];
@@ -1195,7 +1223,7 @@ async function fbReady() {
 function sharedOf() {
   const p = partner();
   return JSON.parse(JSON.stringify({
-    name: S.name, exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, letters: trimDoodles(S.letters).map(l => l.by === 'me' ? { ...l, by: uid } : l), plans: S.plans,
+    name: S.name, since: S.since || '', exp: S.exp, streak: S.streak, lastBoth: S.lastBoth, pet: { [uid]: S.me, [p]: S.you }, names: { [uid]: S.myName, [p]: S.yourName }, log: S.log, qa: { date: S.qa.date, a: { [uid]: S.qa.mine, [p]: S.qa.yours } }, qaPaid: S.qaPaid, qaLog: S.qaLog, letters: trimDoodles(S.letters).map(l => l.by === 'me' ? { ...l, by: uid } : l), plans: S.plans,
     proposal: R ? { date: S.date, start: S.start, hours: S.hours, area: S.area, mode: S.mode, stops: R.stops, random: !!R.random, notes: R.notes, cond: R.cond, flower: R.flower || null, likes: { [uid]: !!R.me, [p]: !!R.you } } : null,
   }));
 }
@@ -1212,7 +1240,7 @@ function schedulePush() {
 }
 function applyRemote(sh) {
   const p = partner(), before = S.plans.length, lvBefore = level();
-  S.name = sh.name; S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
+  S.name = sh.name; if (sh.since) S.since = sh.since; else if (S.since) schedulePush(); S.exp = sh.exp; S.streak = sh.streak; S.lastBoth = sh.lastBoth; S.plans = sh.plans || [];
   S.me = (sh.pet || {})[uid] || ''; S.you = (sh.pet || {})[p] || '';
   if ((sh.names || {})[p]) S.yourName = sh.names[p];
   { const m = new Map(); (sh.letters || []).concat(S.letters.map(l => l.by === 'me' ? { ...l, by: uid } : l)).forEach(l => { const o = m.get(l.id); m.set(l.id, o ? { ...o, read: o.read || l.read } : l); });

@@ -53,6 +53,8 @@ public class LetterWidget extends AppWidgetProvider {
             if (pic != null) { v.setImageViewBitmap(R.id.doodle, pic); v.setViewVisibility(R.id.doodle, View.VISIBLE); }
             v.setTextViewText(R.id.foot, ago + " · " + you);
         }
+        int dd = dday(s.optString("since"));
+        if (dd > 0 && !s.optString("code").isEmpty()) v.setTextViewText(R.id.foot, (w == null ? "" : ago(w.optLong("t")) + " · " + you + " · ") + "D+" + dd);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         return v;
@@ -66,6 +68,18 @@ public class LetterWidget extends AppWidgetProvider {
             Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length);
             return bm != null && bm.getWidth() <= 512 && bm.getHeight() <= 512 ? bm : null;
         } catch (Exception e) { return null; }
+    }
+
+    /** 처음 만난 날(yyyy-MM-dd)부터 며칠째인지. 만난 날이 1일. 값이 없거나 이상하면 0. */
+    private static int dday(String since) {
+        try {
+            String[] p = since.split("-");
+            Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
+            b.set(Integer.parseInt(p[0]), Integer.parseInt(p[1]) - 1, Integer.parseInt(p[2]));
+            for (Calendar x : new Calendar[]{a, b}) { x.set(Calendar.HOUR_OF_DAY, 0); x.set(Calendar.MINUTE, 0); x.set(Calendar.SECOND, 0); x.set(Calendar.MILLISECOND, 0); }
+            long d = Math.round((a.getTimeInMillis() - b.getTimeInMillis()) / 86400000.0) + 1;
+            return d > 0 ? (int) d : 0;
+        } catch (Exception e) { return 0; }
     }
 
     private static String ago(long t) {
