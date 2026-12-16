@@ -6,7 +6,8 @@
 <meta name="description" content="한마디·낙서·편지를 주고받고, 날씨에 맞는 데이트 코스를 같이 골라요. 둘만 쓰는 공간.">
 <meta property="og:title" content="💌 몽글이 — 둘만의 한마디와 데이트 코스">
 <meta property="og:description" content="한마디·낙서·편지를 주고받고, 날씨에 맞는 데이트 코스를 같이 골라요. 둘만 쓰는 공간.">
-<meta property="og:image" content="https://qi777xt0925-hue.github.io/couple-app/img/3.png">
+<meta property="og:image" content="https://qi777xt0925-hue.github.io/couple-app/img/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fff7f1">
@@ -1483,7 +1484,7 @@ function unlinkCouple() {
   stopSync(); S.couple = ''; linkMsg = ''; saveProfile(); render();
 }
 function shareCode() {
-  const url = location.origin + location.pathname + '?c=' + S.couple, waiting = S.letters.filter(l => mineL(l) && !l.read).length,
+  const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'i.html?c=' + S.couple, waiting = S.letters.filter(l => mineL(l) && !l.read).length,
     text = waiting ? `${S.myName ? ga(S.myName) : '내가'} 너한테 ${waiting > 1 ? '한마디를 ' + waiting + '개' : '한마디를'} 남겨 뒀어 💌 눌러서 확인해 봐! (초대 코드 ${S.couple})` : `${S.name}가 우리 편지를 전해 준대. 같이 쓰자! 초대 코드 ${S.couple}`;
   if (inApp) Mongle.share(text + ' ' + url);
   else if (navigator.share) navigator.share({ text, url }).catch(() => {});
