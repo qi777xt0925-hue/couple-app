@@ -1466,6 +1466,8 @@ function startSync() {
     if (gone.length) { S.letters = S.letters.filter(l => !gone.includes(l.by)); S.log = S.log.filter(x => !gone.includes(x.by)); }
     liveT = (d.live || {})[partner()] || 0;              // 상대가 지금 앱을 열어 두고 있는지
     { const pk = d.poke; if (pk && pk.by !== uid && pk.t > pokeSeen) { if (!first && Date.now() - pk.t < 60000) { hearts(10); toast(`${ga(yn())} 콕 찔렀어요 👉`); if (navigator.vibrate) navigator.vibrate(60); } pokeSeen = pk.t; } }
+    { const sig = (d.at || 0) + '|' + (d.members || []).length + '|' + gone.length;       // 접속 표시·콕만 바뀐 소식이면 화면을 다시 그리지 않는다(쓰던 글자와 커서를 지킨다)
+      if (!first && sig === lastSig) return; lastSig = sig; }
     if (first || d.by !== uid) { if (d.by !== uid) applyRemote(d.shared || {}); }
     if (had === 1 && members.length === 2) { say = '둘이 연결됐어!<br>이제 편지를 전해 줄 수 있어.'; setTimeout(() => { say = ''; render(); }, 8000); hearts(6); }
     if (first) setTimeout(beat, 500);
@@ -1475,6 +1477,7 @@ function startSync() {
   }, e => { console.warn(e); linkMsg = '연결이 끊겼어요. 다시 시도해 주세요.'; synced = false; render(); });
 }
 // ── 지금 같이 있어요: 둘 다 앱을 열어 두면 서로 보이고, 콕 찌르면 상대 화면에 바로 하트가 뜬다 ──
+let lastSig = '';
 let liveT = 0, pokeSeen = 0, liveWas = false, pokeAt = 0;
 const here = () => linked() && Date.now() - liveT < 100000;
 function beat() { if (db && S.couple && synced && linked() && !document.hidden && !wiping) coupleDoc().update({ ['live.' + uid]: Date.now() }).catch(() => {}); }
@@ -1486,7 +1489,7 @@ function pokeNow() {
 setInterval(beat, 45000);
 setInterval(() => { if (here() !== liveWas) { liveWas = here(); if (liveWas) setTimeout(beat, 300); wgHtml = ''; render(); } }, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); else if (db && S.couple && synced && linked()) coupleDoc().update({ ['live.' + uid]: 0 }).catch(() => {}); });
-function stopSync(keep) { if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
+function stopSync(keep) { lastSig = ''; if (unsub) unsub(); unsub = null; synced = false; lastJSON = ''; if (!keep) members = []; }
 // ── 카카오 로그인: 지금 계정에 카카오를 이어 붙인다. 다른 브라우저·새 폰에서 로그인하면 같은 계정으로 돌아온다 ──
 // 준비물(콘솔 설정)은 relay/README.md 아래 "카카오 로그인" 참고. 설정 전에는 '아직 켜지지 않았어요'로 안내한다.
 const KAKAO_READY = true;                              // 로그인 버튼을 보일지
