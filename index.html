@@ -1116,7 +1116,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       : `<div class="wg empty">${pic}<div><div class="k">오늘의 한마디</div><div class="t">아직 받은 게 없어요</div><div class="f">아래에 먼저 한마디 남겨 볼까요?</div></div></div>`)
       + `<div class="noterow"><input id="noteIn" maxlength="60" placeholder="${yn()}에게 한마디 남기기" oninput="noteDraft=this.value" onkeydown="if(event.key==='Enter')sendNote()"><button class="mini" onclick="sendNote()">남기기</button><button class="mini sub" style="font-size:18px;padding:8px" onclick="openSheet({draw:1})" aria-label="낙서 보내기">🎨</button></div>`
       + `<div class="quick">${QUICK.map((q, i) => `<button class="chip" onclick="quickNote(${i})">${q}</button>`).join('')}</div>`
-      + (mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.heart ? `${ga(yn())} ❤️ 눌렀어요` : mine.read ? '읽었어요' : '아직 안 읽었어요'}${hearted > 1 ? ` · 받은 하트 ${hearted}개` : ''}</div>` : '');
+      + (mine && !linked() ? `<div class="plan" style="margin-top: 12px"><div class="small" style="margin-bottom: 8px"><b>아직 전해지지 않았어요.</b> 초대를 보내면 ${yn()} 폰에서 방금 남긴 ${mine.img ? '낙서' : '한마디'}부터 보여요.</div><button class="btn small" onclick="inviteNow()">💌 초대 보내고 전하기</button></div>` : mine ? `<div class="small" style="margin: 8px 4px 0">내가 남긴 ${mine.img ? '낙서' : `한마디: “${esc3(mine.text)}”`} · ${mine.heart ? `${ga(yn())} ❤️ 눌렀어요` : mine.read ? '읽었어요' : '아직 안 읽었어요'}${hearted > 1 ? ` · 받은 하트 ${hearted}개` : ''}</div>` : '');
     if (html !== wgHtml) { wgHtml = html; $('widget').innerHTML = html; $('noteIn').value = noteDraft; }   // 바뀔 때만 다시 그려서 쓰던 글자와 커서를 지킨다
     if (w && w.n && !w.read && tab === 'home' && !document.hidden) { w.read = true; setTimeout(save, 0); }   // 한마디는 카드에 다 보이니 본 걸로 친다
   }
@@ -1441,7 +1441,8 @@ function unlinkCouple() {
   stopSync(); S.couple = ''; linkMsg = ''; saveProfile(); render();
 }
 function shareCode() {
-  const url = location.origin + location.pathname + '?c=' + S.couple, text = `${S.name}가 우리 편지를 전해 준대. 같이 쓰자! 초대 코드 ${S.couple}`;
+  const url = location.origin + location.pathname + '?c=' + S.couple, waiting = S.letters.filter(l => mineL(l) && !l.read).length,
+    text = waiting ? `${S.myName ? ga(S.myName) : '내가'} 너한테 ${waiting > 1 ? '한마디를 ' + waiting + '개' : '한마디를'} 남겨 뒀어 💌 눌러서 확인해 봐! (초대 코드 ${S.couple})` : `${S.name}가 우리 편지를 전해 준대. 같이 쓰자! 초대 코드 ${S.couple}`;
   if (inApp) Mongle.share(text + ' ' + url);
   else if (navigator.share) navigator.share({ text, url }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => { linkMsg = '초대 링크를 복사했어요.'; render(); });
