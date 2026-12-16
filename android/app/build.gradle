@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.mongle.couple'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.mongle.couple'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+    // 시험용 서명. 빌드마다 서명이 같아야 덮어 설치가 된다. 스토어에 올릴 때는 따로 만든 키를 쓴다.
+    signingConfigs {
+        test {
+            storeFile file('../test.keystore')
+            storePassword 'mongle-test'
+            keyAlias 'test'
+            keyPassword 'mongle-test'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.test }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

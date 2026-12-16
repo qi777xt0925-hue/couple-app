@@ -343,7 +343,20 @@ function go(t) { tab = t; if (t === 'home') setTimeout(() => { S.seenT = Date.no
 function planFor(d) { cal = { y: +d.slice(0, 4), m: +d.slice(5, 7) - 1 }; if (d !== S.date) setCond('date', d); go('course'); }
 const W = {};            // 날씨 캐시: '지역|날짜'
 const $ = id => document.getElementById(id);
-const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); schedulePush(); };
+const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); schedulePush(); nativeSync(); };
+// 안드로이드 앱 안에서 열렸을 때만(window.Mongle): 위젯·알림이 쓸 상태를 앱에 넘긴다. 웹 브라우저에서는 아무 일도 안 한다
+const inApp = !!window.Mongle;
+let nativeLast = '';
+function nativeSync() {
+  if (!inApp) return;
+  try {
+    const u = window.firebase && firebase.apps.length ? firebase.auth().currentUser : null;
+    const w = S.letters.filter(l => !mineL(l) && !lockedL(l)).slice(-1)[0];
+    const j = JSON.stringify({ code: S.couple || '', uid: uid || '', rt: u ? u.refreshToken : '', key: FB.apiKey, project: FB.projectId, you: yn(),
+      w: w ? { id: w.id, t: w.t, text: w.text, n: w.n ? 1 : 0 } : null });
+    if (j !== nativeLast) { nativeLast = j; Mongle.sync(j); }
+  } catch (e) { console.warn(e); }
+}
 const level = () => 3;                                  // 펫은 키우지 않는다. 늘 같은 모습의 우체부 (예전 성장 단계는 쓰지 않음)
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
@@ -1065,7 +1078,7 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
       <div class="small" style="margin-top:10px">링크가 안 될 때만: 코드 <b style="letter-spacing:.12em">${S.couple}</b></div>
     </div>`;
 
-  $('acct').innerHTML = !KAKAO_READY && !kakaoOn ? '' : kakaoOn
+  $('acct').innerHTML = (!KAKAO_READY && !kakaoOn) || (inApp && !kakaoOn) ? ''   /* 앱 안 화면에서는 구글이 로그인 창을 막는다 */ : kakaoOn
     ? '<div class="plan"><b>🔐 구글 계정으로 보관 중</b><div class="small" style="margin-top:4px">다른 브라우저나 새 폰에서도 구글로 로그인하면 편지와 달력이 그대로 나와요.</div></div>'
     : `<div class="plan"><div class="small" style="margin-bottom:10px">지금은 <b>이 브라우저에서만</b> 기록이 보여요. 구글로 로그인해 두면 폰을 바꾸거나 다른 브라우저로 열어도 그대로예요. ${acctMsg}</div>
         <div class="row"><button class="btn small" style="background:#fff;color:#333;border:1px solid #ddd;box-shadow:0 4px 0 #ddd" onclick="kakaoLogin()">구글로 로그인</button></div></div>`;
@@ -1262,7 +1275,8 @@ function unlinkCouple() {
 }
 function shareCode() {
   const url = location.origin + location.pathname + '?c=' + S.couple, text = `${S.name}가 우리 편지를 전해 준대. 같이 쓰자! 초대 코드 ${S.couple}`;
-  if (navigator.share) navigator.share({ text, url }).catch(() => {});
+  if (inApp) Mongle.share(text + ' ' + url);
+  else if (navigator.share) navigator.share({ text, url }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(text + ' ' + url).then(() => { linkMsg = '초대 링크를 복사했어요.'; render(); });
   else prompt('이 링크를 상대에게 보내 주세요', url);
 }

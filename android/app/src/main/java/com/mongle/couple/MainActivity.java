@@ -1,0 +1,82 @@
+package com.mongle.couple;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/** 웹앱을 그대로 띄우는 껍데기. 화면은 웹(깃허브 페이지)에서 오므로 웹을 고치면 앱도 같이 바뀐다. */
+public class MainActivity extends Activity {
+    static final String HOME = "https://qi777xt0925-hue.github.io/couple-app/";
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings st = web.getSettings();
+        st.setJavaScriptEnabled(true);
+        st.setDomStorageEnabled(true);
+        st.setDatabaseEnabled(true);
+        web.addJavascriptInterface(new Bridge(this), "Mongle");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                String url = req.getUrl().toString();
+                if (url.startsWith(HOME)) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}   // 지도 등 바깥 링크는 바깥 앱으로
+                return true;
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                if (!req.isForMainFrame()) return;
+                String html = "<meta name=viewport content='width=device-width,initial-scale=1'>"
+                        + "<body style='font-family:sans-serif;background:#fff7f1;color:#4a3730;text-align:center;padding:80px 24px'>"
+                        + "<h3>인터넷에 연결되지 않았어요</h3><p>연결을 확인하고 다시 눌러 주세요.</p>"
+                        + "<a href='" + HOME + "' style='display:inline-block;background:#f59f80;color:#fff;padding:12px 24px;border-radius:14px;text-decoration:none;font-weight:700'>다시 열기</a></body>";
+                v.loadDataWithBaseURL(HOME, html, "text/html", "utf-8", null);
+            }
+        });
+
+        if (saved != null) web.restoreState(saved); else web.loadUrl(startUrl(getIntent()));
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        Refresh.schedule(this);
+    }
+
+    /** 초대 링크(?c=코드)로 열렸으면 그 주소를, 아니면 첫 화면을 연다. */
+    private static String startUrl(Intent in) {
+        Uri d = in == null ? null : in.getData();
+        return d != null && d.toString().startsWith(HOME) ? d.toString() : HOME;
+    }
+
+    @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        if (in.getData() != null) web.loadUrl(startUrl(in));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+}

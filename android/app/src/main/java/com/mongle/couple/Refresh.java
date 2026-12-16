@@ -1,0 +1,159 @@
+package com.mongle.couple;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * 앱이 닫혀 있어도 15분쯤마다 서버를 확인해서 위젯을 고치고, 새 편지면 알림을 띄운다.
+ * 웹앱이 넘겨 준 로그인 정보(갱신 토큰)로 Firestore 를 직접 읽는다. 푸시(FCM)가 아니라서 즉시는 아니다.
+ */
+public class Refresh extends JobService {
+    private static final int PERIODIC = 1, ONCE = 2;
+
+    static void schedule(Context c) {
+        JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (js.getPendingJob(PERIODIC) != null) return;
+        js.schedule(new JobInfo.Builder(PERIODIC, new ComponentName(c, Refresh.class))
+                .setPeriodic(15 * 60 * 1000L)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .build());
+    }
+
+    static void runNow(Context c) {
+        JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        js.schedule(new JobInfo.Builder(ONCE, new ComponentName(c, Refresh.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setOverrideDeadline(5000)
+                .build());
+    }
+
+    @Override
+    public boolean onStartJob(final JobParameters p) {
+        new Thread(() -> {
+            try { check(getApplicationContext()); } catch (Exception ignored) {}
+            jobFinished(p, false);
+        }).start();
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters p) { return false; }
+
+    private static void check(Context c) throws Exception {
+        JSONObject s = Store.state(c);
+        String code = s.optString("code"), uid = s.optString("uid"), rt = s.optString("rt"), key = s.optString("key"), project = s.optString("project");
+        if (code.isEmpty() || uid.isEmpty() || rt.isEmpty() || key.isEmpty()) return;
+
+        // 1) 갱신 토큰 → 잠깐 쓰는 로그인 토큰
+        JSONObject tok = new JSONObject(http("POST", "https://securetoken.googleapis.com/v1/token?key=" + key, null,
+                "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(rt, "UTF-8")));
+        String idToken = tok.getString("id_token");
+        if (tok.has("refresh_token")) s.put("rt", tok.getString("refresh_token"));
+
+        // 2) 우리 둘의 문서에서 편지 목록만 읽는다
+        String url = "https://firestore.googleapis.com/v1/projects/" + project + "/databases/(default)/documents/couples/" + code
+                + "?mask.fieldPaths=shared.letters&mask.fieldPaths=shared.names";
+        JSONObject shared = new JSONObject(http("GET", url, idToken, null))
+                .getJSONObject("fields").getJSONObject("shared").getJSONObject("mapValue").getJSONObject("fields");
+
+        // 3) 상대가 보낸 것 중, 지금 열 수 있는 가장 최근 것
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        JSONArray arr = shared.optJSONObject("letters") == null ? null : shared.getJSONObject("letters").getJSONObject("arrayValue").optJSONArray("values");
+        JSONObject best = null;
+        long bestT = -1;
+        for (int i = 0; arr != null && i < arr.length(); i++) {
+            JSONObject f = arr.getJSONObject(i).getJSONObject("mapValue").getJSONObject("fields");
+            if (uid.equals(str(f, "by"))) continue;
+            String open = str(f, "open");
+            if (!open.isEmpty() && open.compareTo(today) > 0) continue;     // 아직 잠긴 편지
+            long t = num(f, "t");
+            if (t > bestT) { bestT = t; best = f; }
+        }
+        JSONObject names = shared.optJSONObject("names");
+        if (names != null) {
+            JSONObject nf = names.getJSONObject("mapValue").optJSONObject("fields");
+            if (nf != null) for (java.util.Iterator<String> it = nf.keys(); it.hasNext(); ) {
+                String k = it.next();
+                if (!k.equals(uid) && !str(nf, k).isEmpty()) s.put("you", str(nf, k));
+            }
+        }
+        if (best == null) { s.remove("w"); Store.saveState(c, s); LetterWidget.updateAll(c); return; }
+
+        long id = num(best, "id");
+        JSONObject w = new JSONObject().put("id", id).put("t", bestT).put("text", str(best, "text")).put("n", (int) num(best, "n"));
+        s.put("w", w);
+        Store.saveState(c, s);
+        LetterWidget.updateAll(c);
+        if (id != Store.seen(c)) { Store.setSeen(c, id); notifyNew(c, s.optString("you", "상대"), w); }
+    }
+
+    private static void notifyNew(Context c, String you, JSONObject w) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
+        boolean note = w.optInt("n") == 1;
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
+        b.setSmallIcon(R.drawable.ic_mail)
+                .setContentTitle(you + (note ? " 님이 한마디를 남겼어요" : " 님의 편지가 도착했어요"))
+                .setContentText(note ? w.optString("text") : "눌러서 읽어 보세요")
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        try { nm.notify(1, b.build()); } catch (Exception ignored) {}
+    }
+
+    private static String str(JSONObject f, String k) {
+        JSONObject v = f.optJSONObject(k);
+        return v == null ? "" : v.optString("stringValue", "");
+    }
+
+    private static long num(JSONObject f, String k) {
+        JSONObject v = f.optJSONObject(k);
+        if (v == null) return 0;
+        if (v.has("integerValue")) return Long.parseLong(v.optString("integerValue", "0"));
+        return (long) v.optDouble("doubleValue", 0);
+    }
+
+    private static String http(String method, String url, String bearer, String form) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setRequestMethod(method);
+        h.setConnectTimeout(10000);
+        h.setReadTimeout(10000);
+        if (bearer != null) h.setRequestProperty("Authorization", "Bearer " + bearer);
+        if (form != null) {
+            h.setDoOutput(true);
+            h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            try (OutputStream o = h.getOutputStream()) { o.write(form.getBytes("UTF-8")); }
+        }
+        if (h.getResponseCode() >= 400) throw new Exception("http " + h.getResponseCode());
+        try (InputStream in = h.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        }
+    }
+}
