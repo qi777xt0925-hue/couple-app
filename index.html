@@ -1621,9 +1621,11 @@ function shareCode() {
 render();
 // 알림을 눌러 들어왔을 때(#qa) 오늘의 질문 칸으로 바로 내려간다
 function fromHash() {
-  if (location.hash !== '#qa') return;
+  const h = location.hash, lt = /^#letter=(\d{4}-\d\d-\d\d)$/.exec(h);
+  if (h !== '#qa' && !lt) return;
   history.replaceState(null, '', location.pathname + location.search);
   if (!S.introSeen) return;
+  if (lt) { console.log('letter deep link'); go('home'); if (lt[1] >= today()) letterFor(lt[1]); return; }      // 기념일 3일 전 알림 → 그날 열리는 편지 쓰기
   console.log('qa deep link');
   go('home');
   let moved = false; const stop = () => { moved = true; };              // 앱을 새로 켠 직후에는 위쪽 내용이 늦게 채워져 자리가 밀린다 → 몇 번 다시 맞춘다(손으로 움직이면 그만)

@@ -168,16 +168,19 @@ public class Refresh extends JobService {
                 long left = Math.round((fm.parse(o.optString("d")).getTime() - t0) / 86400000.0);
                 String n = o.optString("n");
                 if (left == 0) { p.edit().putString("annivNudge", today).apply(); post(c, 3, "오늘은 " + n + " 🎉", you + " 님에게 한마디 남겨 볼까요?"); return; }
-                if (left == 3) { p.edit().putString("annivNudge", today).apply(); post(c, 3, n + "까지 3일 남았어요", "그날 열리는 편지를 미리 맡겨 둘까요?"); return; }
+                if (left == 3) { p.edit().putString("annivNudge", today).apply(); post(c, 3, n + "까지 3일 남았어요", "그날 열리는 편지를 미리 맡겨 둘까요?", "#letter=" + o.optString("d")); return; }
             }
         } catch (Exception ignored) {}
     }
 
-    private static void post(Context c, int id, String title, String text) {
+    private static void post(Context c, int id, String title, String text) { post(c, id, title, text, id == 2 ? "#qa" : null); }
+
+    /** link: 알림을 누르면 앱 안에서 바로 갈 곳(#qa 오늘의 질문, #letter=날짜 그날 열리는 편지 쓰기). */
+    private static void post(Context c, int id, String title, String text, String link) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("letter", "편지·한마디", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (id == 2) open.setData(android.net.Uri.parse(MainActivity.HOME + "#qa"));      // 질문 알림을 누르면 오늘의 질문 칸으로 바로 간다
+        if (link != null) open.setData(android.net.Uri.parse(MainActivity.HOME + link));
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "letter") : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_mail).setContentTitle(title).setContentText(text).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
