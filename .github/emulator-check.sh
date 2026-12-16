@@ -8,14 +8,18 @@ adb logcat -c
 adb shell am start -W -n com.mongle.couple/.MainActivity
 sleep 25
 adb exec-out screencap -p > emu-out/1-first.png
-# 안내 넘기기: 화면 아래쪽 '건너뛰기' 근처와 가운데 버튼을 몇 번 눌러 본다(좌표는 pixel_6 1080x2400 기준)
-adb shell input tap 540 1700; sleep 2
-adb shell input tap 540 1830; sleep 4
-adb exec-out screencap -p > emu-out/2-after-intro.png
-adb shell input keyevent KEYCODE_BACK; sleep 2
+# 안내 건너뛰기(pixel_6 1080x2400 기준 좌표) → 이름 창 → 창 밖을 눌러 닫기 → 홈 → 아래로 → 아래 탭들
+adb shell input tap 540 1862; sleep 4
+adb exec-out screencap -p > emu-out/2-after-skip.png
+adb shell input tap 540 250; sleep 3
 adb exec-out screencap -p > emu-out/3-home.png
-adb shell input swipe 540 1800 540 600 300; sleep 2
-adb exec-out screencap -p > emu-out/4-scrolled.png
+adb shell input swipe 540 1900 540 500 400; sleep 2
+adb shell input swipe 540 1900 540 500 400; sleep 2
+adb exec-out screencap -p > emu-out/4-home-bottom.png
+adb shell input tap 405 2270; sleep 3
+adb exec-out screencap -p > emu-out/5-tab2.png
+adb shell input tap 675 2270; sleep 3
+adb exec-out screencap -p > emu-out/6-tab3.png
 # 위젯 제공자가 등록돼 있는지, 예약 작업이 걸렸는지
 adb shell dumpsys appwidget | grep -i -A3 "mongle" > emu-out/appwidget.txt || true
 adb shell dumpsys jobscheduler | grep -i -B2 -A12 "com.mongle.couple" > emu-out/jobs.txt || true
