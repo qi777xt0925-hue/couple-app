@@ -4,10 +4,15 @@ set -u
 mkdir -p emu-out
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant com.mongle.couple android.permission.POST_NOTIFICATIONS || true
+# 에뮬레이터가 느려서 뜨는 "응답 없음" 창이 화면을 가리지 않게
+adb shell settings put global hide_error_dialogs 1 || true
+sleep 40
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb logcat -c
 adb shell am start -W -n com.mongle.couple/.MainActivity
 sleep 25
 adb exec-out screencap -p > emu-out/1-first.png
+adb shell dumpsys window | grep -i "mCurrentFocus" > emu-out/focus.txt || true
 # 안내 건너뛰기(pixel_6 1080x2400 기준 좌표) → 이름 창 → 창 밖을 눌러 닫기 → 홈 → 아래로 → 아래 탭들
 adb shell input tap 540 1862; sleep 4
 adb exec-out screencap -p > emu-out/2-after-skip.png
