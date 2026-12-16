@@ -19,8 +19,21 @@ android {
             keyPassword 'mongle-test'
         }
     }
+    // 스토어 제출용 서명: 키 파일과 비밀번호는 저장소에 두지 않고 빌드 환경 변수로만 받는다(store/스토어-등록문구.md 참고)
+    if (System.getenv('MONGLE_KEYSTORE')) signingConfigs {
+        store {
+            storeFile file(System.getenv('MONGLE_KEYSTORE'))
+            storePassword System.getenv('MONGLE_STORE_PASS')
+            keyAlias System.getenv('MONGLE_KEY_ALIAS') ?: 'upload'
+            keyPassword System.getenv('MONGLE_KEY_PASS') ?: System.getenv('MONGLE_STORE_PASS')
+        }
+    }
     buildTypes {
         debug { signingConfig signingConfigs.test }
+        release {
+            minifyEnabled false
+            if (System.getenv('MONGLE_KEYSTORE')) signingConfig signingConfigs.store
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11

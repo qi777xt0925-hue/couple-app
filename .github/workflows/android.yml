@@ -29,6 +29,21 @@ jobs:
       - name: build
         working-directory: android
         run: gradle assembleDebug --no-daemon
+      # 스토어 제출용 AAB: 저장소 시크릿에 서명 키가 등록돼 있을 때만 만든다
+      - name: store bundle
+        env:
+          KEY_B64: ${{ secrets.MONGLE_KEYSTORE_B64 }}
+          MONGLE_STORE_PASS: ${{ secrets.MONGLE_STORE_PASS }}
+        if: env.KEY_B64 != ''
+        working-directory: android
+        run: |
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          MONGLE_KEYSTORE="$RUNNER_TEMP/upload.jks" gradle bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('android/app/build/outputs/bundle/release/*.aab') != ''
+        with:
+          name: mongle-aab
+          path: android/app/build/outputs/bundle/release/*.aab
       - uses: actions/upload-artifact@v4
         with:
           name: mongle-apk
