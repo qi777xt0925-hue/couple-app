@@ -1105,7 +1105,12 @@ function render() {
   $('calTitle').textContent = `${cal.y}년 ${cal.m + 1}월`;
   const first = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
   const has = new Set(S.plans.map(p => p.date)), anv = {};
-  annivList().forEach(a => { anv[a.date] = anv[a.date] ? anv[a.date] + ' · ' + a.name : a.name; });
+  { const put = (ds, name) => { anv[ds] = anv[ds] ? anv[ds] + ' · ' + name : name; };       // 보고 있는 달의 기념일·생일(지난 것도)
+    if (S.since) { const s0 = new Date(S.since + 'T00:00:00');
+      for (let d = 1; d <= days; d++) { const x = new Date(cal.y, cal.m, d), n = Math.round((x - s0) / 864e5) + 1;
+        if (n === 1) put(fmt(x), '처음 만난 날'); else if (n > 1 && n % 100 === 0) put(fmt(x), n + '일'); }
+      if (s0.getMonth() === cal.m && cal.y > s0.getFullYear() && s0.getDate() <= days) put(fmt(new Date(cal.y, cal.m, s0.getDate())), (cal.y - s0.getFullYear()) + '주년'); }
+    [[S.bdMe, mn()], [S.bdYou, yn()]].forEach(([b, who]) => { if (b && +b.slice(5, 7) - 1 === cal.m && +b.slice(8) <= days) put(fmt(new Date(cal.y, cal.m, +b.slice(8))), '🎂 ' + who + ' 생일'); }); }
   let h = ['일', '월', '화', '수', '목', '금', '토'].map(d => `<div class="small">${d}</div>`).join('') + '<div></div>'.repeat(first);
   for (let d = 1; d <= days; d++) {
     const ds = fmt(new Date(cal.y, cal.m, d));
