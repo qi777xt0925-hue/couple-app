@@ -112,7 +112,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        why("create saved=" + (saved != null), getIntent());
         String start = startUrl(getIntent());
+        android.util.Log.d("mongle-web", "open start=" + start);
         if (saved != null) {
             web.restoreState(saved);
             // 시스템이 앱을 정리했다가 되살린 경우에도, 알림을 눌러 온 것이면 그 자리(#qa, #letter=…)로 간다
@@ -125,6 +127,17 @@ public class MainActivity extends Activity {
     }
 
     /** 초대 링크(?c=코드)로 열렸으면 그 주소를, 아니면 첫 화면을 연다. */
+    /** 알림으로 열렸을 때 무엇을 받았는지 기록(원인 확인용). */
+    private void why(String where, Intent in) {
+        try {
+            StringBuilder ids = new StringBuilder();
+            for (android.service.notification.StatusBarNotification n : ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).getActiveNotifications()) ids.append(n.getId()).append(',');
+            android.content.SharedPreferences p = Store.prefs(this);
+            android.util.Log.d("mongle-web", "open " + where + " action=" + (in == null ? null : in.getAction()) + " data=" + (in == null ? null : in.getData()) + " n=" + (in != null && in.getBooleanExtra("n", false))
+                    + " link=" + p.getString("link", null) + " age=" + (System.currentTimeMillis() - p.getLong("linkT", 0)) / 1000 + "s shown=" + ids);
+        } catch (Exception ignored) {}
+    }
+
     private String startUrl(Intent in) {
         Uri d = in == null ? null : in.getData();
         android.content.SharedPreferences p = Store.prefs(this);
@@ -143,6 +156,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        why("resume", getIntent());
         try {
             android.content.SharedPreferences p = Store.prefs(this);
             if (!"#qa".equals(p.getString("link", null)) || System.currentTimeMillis() - p.getLong("linkT", 0) > 12 * 3600 * 1000L) return;
@@ -159,6 +173,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent in) {
         super.onNewIntent(in);
+        why("newIntent", in);
         String u = startUrl(in);
         if (in.getData() != null || !u.equals(HOME)) web.loadUrl(u);
     }
