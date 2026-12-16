@@ -736,6 +736,9 @@ function toggleCat(c) { setCond('cats', S.cats.includes(c) ? S.cats.filter(x => 
 function planDone(id) { const p = S.plans.find(x => x.id === id); if (p && !p.done) { p.done = true; S.exp += 30; addLog(`${md(p.date)} 데이트 다녀왔어`); say = '다녀왔구나!<br>어땠는지 편지로 남겨 볼래?'; R = null; go('home'); hearts(6); } }
 function planDel(id) { S.plans = S.plans.filter(x => x.id !== id); render(); }
 function moveMonth(n) { const d = new Date(cal.y, cal.m + n, 1); cal = { y: d.getFullYear(), m: d.getMonth() }; render(); }
+// 다가오는 주말(토·일이면 오늘)로 코스를 바로 짠다: 홈에서 한 번에 결과까지
+const weekendDay = () => { const d = new Date(today() + 'T00:00:00'), w = d.getDay(); if (w !== 0 && w !== 6) d.setDate(d.getDate() + 6 - w); return fmt(d); };
+function planWeekend() { pickDay(weekendDay()); go('course'); buildCourse(); }
 function pickDay(d) { if (d >= today()) setCond('date', d); }
 
 // ── 연출 ──
@@ -1146,7 +1149,8 @@ const picked = [S.foods.join('·'), S.cats.join('·'), S.special ? '기념일' :
     </div>` : `
     <div class="plan" style="margin-top: 0;text-align:center;padding: 16px">
       <div class="small" style="margin-bottom: 12px">아직 잡힌 데이트가 없어요</div>
-      <div class="row"><button class="btn" onclick="go('course')">데이트 코스 짜러 가기</button></div>
+      <div class="row"><button class="btn" onclick="planWeekend()">${weekendDay() === today() ? '오늘' : '이번 ' + dow(weekendDay()) + '요일(' + md(weekendDay()) + ')'} 코스 짜 보기</button></div>
+      <div class="small" style="margin-top: 8px"><a href="#" style="display:inline-block;padding:8px" onclick="go('course');return false">다른 날로 짜기</a></div>
     </div>`;
 
   // 홈: 편지함
