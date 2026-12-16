@@ -74,6 +74,7 @@ public class Refresh extends JobService {
     private static void check(Context c) throws Exception {
         JSONObject s = Store.state(c);
         String code = s.optString("code"), uid = s.optString("uid"), rt = s.optString("rt"), key = s.optString("key"), project = s.optString("project");
+        dayNudge(c, s);                                       // 기념일·생일은 연결 전에도 알린다
         if (code.isEmpty() || uid.isEmpty() || rt.isEmpty() || key.isEmpty()) return;
 
         // 1) 갱신 토큰 → 잠깐 쓰는 로그인 토큰
@@ -143,23 +144,30 @@ public class Refresh extends JobService {
                 }
                 if (yours && !mine) { p.edit().putString("qaNudge", today).apply(); post(c, 2, you + " 님이 오늘의 질문에 답했어요", "나도 답하면 서로의 답이 보여요"); }
             }
-            // 웹앱이 넘겨 준 다가오는 기념일(100일 단위·주년·생일): 당일과 3일 전에 한 번씩 알린다
             JSONArray days = s.optJSONArray("days");
-            if (days != null && !today.equals(p.getString("annivNudge", ""))) {
-                SimpleDateFormat fm = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-                long t0 = fm.parse(today).getTime();
-                for (int i = 0; i < days.length(); i++) {
-                    JSONObject o = days.getJSONObject(i);
-                    long left = Math.round((fm.parse(o.optString("d")).getTime() - t0) / 86400000.0);
-                    String n = o.optString("n");
-                    if (left == 0) { p.edit().putString("annivNudge", today).apply(); post(c, 3, "오늘은 " + n + " 🎉", you + " 님에게 한마디 남겨 볼까요?"); break; }
-                    if (left == 3) { p.edit().putString("annivNudge", today).apply(); post(c, 3, n + "까지 3일 남았어요", "그날 열리는 편지를 미리 맡겨 둘까요?"); break; }
-                }
-            }
             int d = days != null ? 0 : LetterWidget.dday(s.optString("since"));
             if (d > 0 && !today.equals(p.getString("annivNudge", "")) && (d % 100 == 0 || LetterWidget.isYearly(s.optString("since")))) {
                 p.edit().putString("annivNudge", today).apply();
                 post(c, 3, "오늘 우리 " + (d % 100 == 0 ? d + "일" : "기념일") + "이에요 🎉", you + " 님에게 한마디 남겨 볼까요?");
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** 웹앱이 넘겨 준 다가오는 기념일(100일 단위·주년·생일): 당일과 3일 전에 한 번씩 알린다. */
+    private static void dayNudge(Context c, JSONObject s) {
+        try {
+            JSONArray days = s.optJSONArray("days");
+            android.content.SharedPreferences p = Store.prefs(c);
+            SimpleDateFormat fm = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            String today = fm.format(new Date()), you = s.optString("you", "상대");
+            if (days == null || today.equals(p.getString("annivNudge", ""))) return;
+            long t0 = fm.parse(today).getTime();
+            for (int i = 0; i < days.length(); i++) {
+                JSONObject o = days.getJSONObject(i);
+                long left = Math.round((fm.parse(o.optString("d")).getTime() - t0) / 86400000.0);
+                String n = o.optString("n");
+                if (left == 0) { p.edit().putString("annivNudge", today).apply(); post(c, 3, "오늘은 " + n + " 🎉", you + " 님에게 한마디 남겨 볼까요?"); return; }
+                if (left == 3) { p.edit().putString("annivNudge", today).apply(); post(c, 3, n + "까지 3일 남았어요", "그날 열리는 편지를 미리 맡겨 둘까요?"); return; }
             }
         } catch (Exception ignored) {}
     }
