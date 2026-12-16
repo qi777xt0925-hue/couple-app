@@ -1059,7 +1059,7 @@ function showIntro(i) {
 }
 function postTalk() {
   const got = S.letters.filter(l => !mineL(l)), un = got.filter(l => !l.read && !lockedL(l)), hold = got.filter(lockedL).sort((a, b) => a.open.localeCompare(b.open))[0];
-  if (un.length) return `💌 <b>${ga(yn())}</b> 보낸 편지가 왔어!<br>나를 눌러 봐.`;
+  if (un.length) { const u = un[un.length - 1]; return `💌 <b>${ga(yn())}</b> ${u.img ? '그린 낙서가' : u.n ? '남긴 한마디가' : '보낸 편지가'} 왔어!<br>나를 눌러 봐.`; }
   { const an = nextAnniv(), q = qaToday();            // 기념일과 답 안 한 질문을 먼저 챙긴다
     if (an && an.left === 0) return `🎉 오늘 우리 <b>${an.name}</b>이야!<br>${yn()}에게 한마디 남겨 볼래?`;
     if (an && an.left <= 3) return `<b>${an.name}</b>까지 ${an.left}일 남았어!<br>그날 열리는 편지를 맡겨 둘래?`;
@@ -1406,7 +1406,7 @@ async function askNotify() { try { await Notification.requestPermission(); } cat
 // ── 둘이 연결 (Firebase) ──
 // 커플 한 쌍 = couples/{초대 코드} 문서 하나. 펫·달력·지금 보고 있는 코스를 같이 쓴다. 지역·조건은 각자 폰에만 둔다.
 const FB = { apiKey: 'AIzaSyBlbU0f9y368dOZpEEcB8kn2mYhgFCjlWY', authDomain: 'couple-app-6f39e.firebaseapp.com', projectId: 'couple-app-6f39e', storageBucket: 'couple-app-6f39e.firebasestorage.app', messagingSenderId: '365403060897', appId: '1:365403060897:web:a01256cace618b14ac8ee0' };
-let db = null, uid = '', members = [], unsub = null, synced = false, lastJSON = '', pushT = 0, linkMsg = '';
+let db = null, uid = S.uid || '', members = [], unsub = null, synced = false, lastJSON = '', pushT = 0, linkMsg = '';
 const linked = () => !!S.couple && members.length === 2;
 const partner = () => members.find(u => u !== uid) || '_';
 const coupleDoc = () => db.collection('couples').doc(S.couple);
@@ -1425,7 +1425,7 @@ async function fbReady() {
     // 이미 로그인돼 있으면(카카오로 이어 둔 계정 포함) 그 계정을 쓰고, 없을 때만 이름 없는 계정을 만든다
     const cur = await new Promise(res => { const off = firebase.auth().onAuthStateChanged(u => { off(); res(u); }); });
     const user = cur || (await firebase.auth().signInAnonymously()).user;
-    uid = user.uid; kakaoOn = user.providerData.some(p => p.providerId === PROV);
+    uid = user.uid; if (S.uid !== uid) { S.uid = uid; save(); } kakaoOn = user.providerData.some(p => p.providerId === PROV);
     db = firebase.firestore();
     return true;
   } catch (e) { console.warn(e); return false; }
