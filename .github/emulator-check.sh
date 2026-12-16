@@ -45,8 +45,9 @@ adb shell run-as com.mongle.couple cp /data/local/tmp/mongle.xml shared_prefs/mo
 adb shell cmd jobscheduler run -f com.mongle.couple 1 > emu-out/job-run-linked.txt 2>&1 || true
 sleep 10
 adb exec-out screencap -p > emu-out/7-home-page-a.png
-adb shell input swipe 200 1200 900 1200 200; sleep 3
+adb shell input swipe 900 1200 200 1200 200; sleep 3
 adb exec-out screencap -p > emu-out/7-home-page-b.png
+adb shell dumpsys appwidget > emu-out/appwidget-all.txt || true
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > emu-out/8-notification.png
 adb shell cmd statusbar collapse
