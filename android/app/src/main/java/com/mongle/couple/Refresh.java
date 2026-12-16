@@ -34,6 +34,10 @@ public class Refresh extends JobService {
     private static final int PERIODIC = 1, ONCE = 2;
 
     static void schedule(Context c) {
+        try { scheduleInner(c); } catch (Exception ignored) {}   // 예약이 안 돼도 앱은 열려야 한다
+    }
+
+    private static void scheduleInner(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (js.getPendingJob(PERIODIC) != null) return;
         js.schedule(new JobInfo.Builder(PERIODIC, new ComponentName(c, Refresh.class))
@@ -44,6 +48,10 @@ public class Refresh extends JobService {
     }
 
     static void runNow(Context c) {
+        try { runNowInner(c); } catch (Exception ignored) {}
+    }
+
+    private static void runNowInner(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         js.schedule(new JobInfo.Builder(ONCE, new ComponentName(c, Refresh.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
