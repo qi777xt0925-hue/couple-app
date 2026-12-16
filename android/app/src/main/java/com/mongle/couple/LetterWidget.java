@@ -49,7 +49,7 @@ public class LetterWidget extends AppWidgetProvider {
             Bitmap pic = doodle(w.optString("img"));
             String ago = ago(w.optLong("t")), kind = pic != null ? "낙서" : w.optInt("n") == 1 ? "한마디" : "편지";
             v.setTextViewText(R.id.label, ("오늘".equals(ago) ? "오늘의 " : "최근 ") + kind);
-            v.setTextViewText(R.id.text, pic != null ? you + "의 낙서" : w.optString("text"));
+            v.setTextViewText(R.id.text, pic != null ? you + " 님이 그렸어요" : w.optString("text"));
             if (pic != null) { v.setImageViewBitmap(R.id.doodle, pic); v.setViewVisibility(R.id.doodle, View.VISIBLE); }
             v.setTextViewText(R.id.foot, ago + " · " + you);
         }
