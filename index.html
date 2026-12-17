@@ -237,20 +237,6 @@
     </div>
     <div id="mail"></div>
     <div id="daily"></div>
-    <h2>다음 데이트</h2>
-    <div id="nextDate"></div>
-    <h2>소식</h2>
-    <div id="news"></div>
-    <h2>둘이 연결</h2>
-    <div id="link"></div>
-    <div id="acct"></div>
-    <div class="small" style="margin-top: 24px;text-align:center"><a href="#" onclick="showIntro(0);return false">처음 설명 다시 보기</a></div>
-    <div class="note">
-      시제품 안내 — 장소·주차장·지하철역은 카카오 지도의 실제 정보, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다.
-      영업시간과 주차 요금은 카카오가 주지 않아 "지도"에서 확인해야 합니다. 이동 시간은 직선거리로 어림한 값입니다.<br>
-      편지·한마디·낙서는 상대와 연결해야 상대 폰으로 전해집니다.
-      <br><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="#" id="reset">내 기록 모두 지우기</a>
-    </div>
   </section>
 
   <section class="tab" id="tab-course">
@@ -292,10 +278,28 @@
       <div class="cal" id="cal"></div>
       <div id="dayInfo"></div>
     </div>
+    <h2>다음 데이트</h2>
+    <div id="nextDate"></div>
     <h2>잡힌 데이트</h2>
     <div id="plans"></div>
     <div id="anniv"></div>
     <div id="recap"></div>
+  </section>
+
+  <section class="tab" id="tab-us">
+    <div class="pagetitle">우리</div>
+    <h2>소식</h2>
+    <div id="news"></div>
+    <h2>둘이 연결</h2>
+    <div id="link"></div>
+    <div id="acct"></div>
+    <div class="small" style="margin-top: 24px;text-align:center"><a href="#" onclick="showIntro(0);return false">처음 설명 다시 보기</a></div>
+    <div class="note">
+      시제품 안내 — 장소·주차장·지하철역은 카카오 지도의 실제 정보, 날씨는 실제 예보(Open-Meteo, 16일 이내)입니다.
+      영업시간과 주차 요금은 카카오가 주지 않아 "지도"에서 확인해야 합니다. 이동 시간은 직선거리로 어림한 값입니다.<br>
+      편지·한마디·낙서는 상대와 연결해야 상대 폰으로 전해집니다.
+      <br><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a href="#" id="reset">내 기록 모두 지우기</a>
+    </div>
   </section>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
@@ -389,7 +393,7 @@ let tab = 'home';
 const mn = () => S.myName || '나', yn = () => S.yourName || '상대';
 function addLog(text) { S.log = S.log.concat({ t: Date.now(), by: uid || 'me', text }).slice(-20); }
 const unseen = () => S.log.some(e => e.by !== (uid || 'me') && e.t > S.seenT);
-function go(t) { tab = t; if (t === 'home') setTimeout(() => { S.seenT = Date.now(); render(); }, 2500); render(); window.scrollTo(0, 0); }
+function go(t) { tab = t; if (t === 'us') setTimeout(() => { S.seenT = Date.now(); render(); }, 2500); render(); window.scrollTo(0, 0); }
 function planFor(d) { cal = { y: +d.slice(0, 4), m: +d.slice(5, 7) - 1 }; if (d !== S.date) setCond('date', d); go('course'); }
 const W = {};            // 날씨 캐시: '지역|날짜'
 const $ = id => document.getElementById(id);
@@ -715,7 +719,7 @@ function pick(who) {
                    stops: R.stops.map(s => ({ name: s.name, url: s.url, cat: s.cat, at: s.at == null ? null : s.at, park: s.park ? s.park.name : '' })) });
     S.exp += 10;
     say = `${md(S.date)} 데이트,<br>달력에 적어놨어!`;
-    R = null; go('home'); hearts(5);
+    R = null; go('cal'); hearts(5);
   }
   render();
 }
@@ -1082,9 +1086,9 @@ const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 
 const sayBox = html => `<div class="petsay"><img src="img/${level()}.png" alt="" onerror="this.outerHTML='<div class=face>🍡</div>'"><div>${html}</div></div>`;
 function render() {
   const lv = level(), cur = STAGES[lv], nxt = STAGES[lv + 1], t = today();
-  for (const k of ['home', 'course', 'cal']) $('tab-' + k).className = 'tab' + (tab === k ? ' on' : '');
-  $('tabbar').innerHTML = [['home', '🏠', '홈'], ['course', '🗺️', '코스'], ['cal', '📅', '달력']]
-    .map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span>${i}</span>${n}${(k === 'course' && R && tab !== 'course') || (k === 'home' && tab !== 'home' && (unseen() || S.letters.some(l => !mineL(l) && !l.read && !lockedL(l)))) ? '<i class="dot"></i>' : ''}</button>`).join('');
+  for (const k of ['home', 'course', 'cal', 'us']) $('tab-' + k).className = 'tab' + (tab === k ? ' on' : '');
+  $('tabbar').innerHTML = [['home', '🏠', '홈'], ['course', '🗺️', '코스'], ['cal', '📅', '달력'], ['us', '💞', '우리']]
+    .map(([k, i, n]) => `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')"><span>${i}</span>${n}${(k === 'course' && R && tab !== 'course') || (k === 'home' && tab !== 'home' && S.letters.some(l => !mineL(l) && !l.read && !lockedL(l))) || (k === 'us' && tab !== 'us' && unseen()) ? '<i class="dot"></i>' : ''}</button>`).join('');
   $('petName').textContent = S.name;
   $('streak').hidden = !dday(); $('streak').textContent = `💕 D+${dday()}`; $('streak').onclick = () => openSheet({ profile: 1 });
   if (lv !== shownLv) {
@@ -1471,7 +1475,7 @@ function applyRemote(sh) {
   if (sh.qa && sh.qa.date === today()) { const mine = qaToday().mine; S.qa = { date: sh.qa.date, mine: (sh.qa.a || {})[uid] || mine, yours: (sh.qa.a || {})[p] || '' }; qaSettle(); if (mine && !(sh.qa.a || {})[uid]) schedulePush(); }   // 동시에 답해서 내 답이 덮였으면 다시 올린다
   const fresh2 = (sh.log || []).filter(e => e.by !== uid && !S.log.some(o => o.t === e.t && o.by === e.by));
   S.log = sh.log || [];
-  if (fresh2.length) { const e = fresh2[fresh2.length - 1]; toast(`${yn()} · ${e.text}`); notify(`${yn()} · ${e.text}`); if (tab === 'home' && !document.hidden) S.seenT = Date.now(); }
+  if (fresh2.length) { const e = fresh2[fresh2.length - 1]; toast(`${yn()} · ${e.text}`); notify(`${yn()} · ${e.text}`); if (tab === 'us' && !document.hidden) S.seenT = Date.now(); }
   const q = sh.proposal;
   if (q) {
     S.date = q.date; S.start = q.start || S.start; S.hours = q.hours || S.hours; S.area = q.area; S.mode = q.mode; busy = false; buildId++;
