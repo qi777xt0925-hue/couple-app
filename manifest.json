@@ -1,0 +1,10 @@
+{
+  "name": "투닥 — 둘만의 한마디와 데이트 코스",
+  "short_name": "투닥",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7f1",
+  "theme_color": "#fff7f1",
+  "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

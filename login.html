@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>투닥 구글 로그인</title>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #fff7f1; color: #4a3730; text-align: center; }
+  main { max-width: 360px; margin: 0 auto; padding: 64px 24px; }
+  img { width: 120px; } p { line-height: 1.6; }
+  .btn { display: block; width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px; border: 1px solid #ddd; border-radius: 14px; background: #fff; color: #333; font: 700 16px sans-serif; text-decoration: none; }
+  .btn.go { background: #c9603f; border-color: #c9603f; color: #fff; } [hidden] { display: none; }
+</style></head><body><main>
+<img src="img/3.png" alt=""><h2 id="h">구글로 로그인</h2>
+<p id="m">로그인하면 앱을 다시 깔거나 폰을 바꿔도 기록을 되찾을 수 있어요.</p>
+<button class="btn" id="in" disabled>구글 계정 고르기</button>
+<a class="btn go" id="back" hidden>앱으로 돌아가기</a>
+</main><script>
+// 앱(웹뷰)에서는 구글 로그인 창이 막혀서 여기(폰 브라우저)에서 로그인하고, 로그인 값을 투닥 앱에만 넘긴다. 서버에는 따로 저장하지 않는다.
+const $ = id => document.getElementById(id), state = location.hash.slice(1);
+const FB = { apiKey: 'AIzaSyBlbU0f9y368dOZpEEcB8kn2mYhgFCjlWY', authDomain: 'couple-app-6f39e.firebaseapp.com', projectId: 'couple-app-6f39e', appId: '1:365403060897:web:a01256cace618b14ac8ee0' };
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!/^[0-9a-f]{32}$/.test(state)) { $('m').textContent = '투닥 앱에서 "구글로 로그인"을 눌러 열어 주세요.'; $('in').hidden = true; return; }
+  let auth;
+  try {
+    firebase.initializeApp(FB, 'login'); auth = firebase.app('login').auth();   // 이 브라우저에서 따로 쓰던 투닥 로그인은 건드리지 않는다
+    await auth.setPersistence('none');
+  } catch (e) { $('m').textContent = '로그인 준비를 하지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'; return; }
+  $('in').disabled = false;
+  $('in').onclick = async () => {
+    try {
+      const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+      const r = await auth.signInWithPopup(p), t = r.credential.idToken;
+      // 처음 쓰는 구글이면 방금 생긴 빈 계정을 지워, 앱이 지금 기록에 이 구글을 붙일 수 있게 한다
+      if (r.additionalUserInfo.isNewUser) await r.user.delete(); else await auth.signOut();
+      $('back').href = `intent://login?t=${encodeURIComponent(t)}&s=${state}#Intent;scheme=mongle;package=com.mongle.couple;end`;
+      $('in').hidden = true; $('back').hidden = false;
+      $('h').textContent = '로그인했어요'; $('m').textContent = '아래 버튼을 눌러 앱으로 돌아가면 끝나요.';
+    } catch (e) { console.warn(e); $('m').textContent = /popup/.test(e.code || '') ? '로그인 창이 닫혔어요. 다시 눌러 주세요.' : '로그인하지 못했어요. 다시 눌러 주세요.'; }
+  };
+});
+</script></body></html>
